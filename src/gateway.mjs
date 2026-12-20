@@ -1,0 +1,314 @@
+// TrustGate MCP trust gateway: a stdio JSON-RPC proxy between an MCP client and an MCP server.
+//
+//   client  <--stdio-->  [trustgate wrap policy]  <--stdio-->  MCP server
+//
+// Only the tools surface is policed: tools/list is filtered to the catalog, tools/call is
+// evaluated BEFORE the request is forwarded. Denied / approval-required calls never reach the
+// server. Every call yields a receipt (hash-chained) and, with a key, a signed evidence bundle.
+import { spawn } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
+import { canonical } from './canonical.mjs';
+import { sha256Hex, ed25519Sign } from './crypto.mjs';
+import { keyIdFor } from './crypto.mjs';
+import {
+  evaluate, policyDigest, computeFingerprint, nextTaints, validatePolicy, CODES,
+} from './engine.mjs';
+import { maskArguments, DEFAULT_MASK_KEYS } from './mask.mjs';
+import { loadPrivateKey } from './keys.mjs';
+import { ensureParent, appendJsonl, readApprovals, readPending, writeJsonAtomic } from './store.mjs';
+import { EVIDENCE_FORMAT, GENESIS_HASH } from './verify.mjs';
+
+const DENY_JSONRPC_CODE = -32050;
+const ERROR_JSONRPC_CODE = -32051;
+
+function randomHex(bytes) {
+  const u8 = new Uint8Array(bytes);
+  crypto.getRandomValues(u8);
+  return Array.from(u8).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function runGateway(opts) {
+  const quiet = !!opts.quiet;
+  const log = (...args) => { if (!quiet) process.stderr.write('[trustgate] ' + args.join(' ') + '\n'); };
+
+  const policy = JSON.parse(opts.policyText);
+  validatePolicy(policy);
+  const digest = await policyDigest(policy);
+  const maskKeys = (policy.audit && policy.audit.maskKeys) || DEFAULT_MASK_KEYS;
+  const exposeOnlyListed = policy.exposeOnlyListed !== false;
+
+  let issuerPrivateJwk = null;
+  let issuerPublicKey = null;
+  let issuerKeyId = null;
+  if (opts.keyFile) {
+    issuerPrivateJwk = loadPrivateKey(opts.keyFile);
+    issuerPublicKey = issuerPrivateJwk.x;
+    issuerKeyId = await keyIdFor(issuerPublicKey);
+  }
+
+  for (const f of [opts.auditFile, opts.evidenceFile, opts.approvalsFile, opts.pendingFile]) ensureParent(f);
+
+  // Evidence + audit are per gateway session; approvals/pending ledgers persist across sessions.
+  if (opts.auditFile) writeFileSync(opts.auditFile, '');
+  let auditPrev = GENESIS_HASH;
+  let chainHead = GENESIS_HASH;
+  let seq = 0;
+  let taints = [];
+  let writeChain = Promise.resolve();
+  let finalWritten = false;
+
+  const sessionId = randomHex(16);
+  const startedAt = new Date().toISOString();
+  const evidence = {
+    format: EVIDENCE_FORMAT,
+    version: 1,
+    issuer: opts.issuer || 'trustgate',
+    sessionId,
+    startedAt,
+    policy: { name: policy.name, digest, raw: policy },
+    calls: [],
+    receipts: [],
+    approvalsUsed: [],
+    counts: { calls: 0, allow: 0, deny: 0, approvalRequired: 0 },
+    chainHead: GENESIS_HASH,
+    signature: null,
+  };
+
+  function countDecisions() {
+    const counts = { calls: evidence.receipts.length, allow: 0, deny: 0, approvalRequired: 0 };
+    for (const r of evidence.receipts) {
+      if (r.decision === 'allow') counts.allow++;
+      else if (r.decision === 'approval_required') counts.approvalRequired++;
+      else counts.deny++;
+    }
+    return counts;
+  }
+
+  async function snapshot() {
+    evidence.chainHead = chainHead;
+    evidence.counts = countDecisions();
+    const unsigned = { ...evidence };
+    delete unsigned.signature;
+    if (issuerPrivateJwk) {
+      const value = await ed25519Sign(issuerPrivateJwk, canonical(unsigned));
+      evidence.signature = { alg: 'Ed25519', keyId: issuerKeyId, publicKey: issuerPublicKey, value, signedAt: new Date().toISOString() };
+    } else {
+      evidence.signature = null;
+    }
+    return evidence;
+  }
+
+  function persist() {
+    writeChain = writeChain.then(async () => {
+      const snap = await snapshot();
+      if (opts.evidenceFile) writeJsonAtomic(opts.evidenceFile, snap);
+    });
+    return writeChain;
+  }
+
+  ensureParent(opts.evidenceFile);
+  ensureParent(opts.auditFile);
+
+  const [cmd, ...args] = opts.serverCmd;
+  const child = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'inherit'] });
+  child.on('error', (err) => {
+    process.stderr.write('[trustgate] failed to start MCP server: ' + err.message + '\n');
+    process.exit(1);
+  });
+
+  const pendingListIds = new Set();
+
+  function sendToClient(obj) {
+    try { process.stdout.write(JSON.stringify(obj) + '\n'); } catch { /* client went away */ }
+  }
+  function forwardToServer(raw) {
+    try { child.stdin.write(raw.replace(/\r$/, '') + '\n'); } catch { /* server went away */ }
+  }
+  function denyResponse(msg, decision, fingerprint) {
+    const data = {
+      gateway: 'trustgate',
+      code: decision.code,
+      decision: decision.decision,
+      layer: decision.layer,
+      reason: decision.reason,
+      tool: msg.params && msg.params.name,
+      paramsFingerprint: fingerprint,
+      policyDigest: digest,
+    };
+    if (decision.approvalId) {
+      data.approvalId = decision.approvalId;
+      data.requestId = decision.approvalId;
+      data.hint = `approve with: trustgate approve --pending ${opts.pendingFile} --approvals ${opts.approvalsFile} --request ${decision.approvalId} --approver <name> --key <approver.key.json>`;
+    }
+    return {
+      jsonrpc: '2.0',
+      id: msg.id === undefined ? null : msg.id,
+      error: { code: DENY_JSONRPC_CODE, message: decision.code, data },
+    };
+  }
+
+  async function handleToolCall(msg, raw) {
+    const params = (msg.params && typeof msg.params === 'object') ? msg.params : {};
+    const tool = typeof params.name === 'string' ? params.name : '';
+    const callArgs = params.arguments === undefined ? {} : params.arguments;
+    let fingerprint;
+    try {
+      fingerprint = await computeFingerprint(callArgs);
+    } catch (e) {
+      sendToClient({ jsonrpc: '2.0', id: msg.id === undefined ? null : msg.id, error: { code: ERROR_JSONRPC_CODE, message: 'TRUSTGATE_ERROR', data: { gateway: 'trustgate', code: 'E_CANONICAL', reason: `arguments are not canonicalizable: ${e.message}` } } });
+      return;
+    }
+    const ts = new Date().toISOString();
+    const nowUnix = Date.parse(ts) / 1000;
+    const killSwitch = !!(opts.killFile && existsSync(opts.killFile));
+    const approvals = readApprovals(opts.approvalsFile);
+
+    let decision;
+    try {
+      decision = await evaluate(policy, {
+        tool, args: callArgs, paramsFingerprint: fingerprint, policyDigest: digest,
+        taints, killSwitch, approvals, nowUnix,
+      });
+    } catch (e) {
+      sendToClient({ jsonrpc: '2.0', id: msg.id === undefined ? null : msg.id, error: { code: ERROR_JSONRPC_CODE, message: 'TRUSTGATE_ERROR', data: { gateway: 'trustgate', code: 'E_EVALUATE', reason: e.message } } });
+      return;
+    }
+
+    seq += 1;
+    const receipt = {
+      seq, ts, tool, paramsFingerprint: fingerprint,
+      decision: decision.decision, code: decision.code, layer: decision.layer, reason: decision.reason,
+      approvalId: decision.approval ? decision.approval.approvalId : null,
+      requestId: decision.approval ? decision.approval.approvalId : (decision.approvalId || null),
+      approver: decision.approval ? decision.approval.approver : null,
+      policyDigest: digest,
+      prevHash: chainHead,
+    };
+    receipt.hash = await sha256Hex(canonical(receipt));
+    chainHead = receipt.hash;
+
+    evidence.calls.push({ seq, ts, tool, arguments: callArgs, paramsFingerprint: fingerprint, killSwitch });
+    evidence.receipts.push(receipt);
+    if (decision.approval) {
+      const used = approvals.filter((a) => a.approvalId === decision.approval.approvalId);
+      const rec = used.length ? used[used.length - 1] : null;
+      if (rec && !evidence.approvalsUsed.some((a) => a.approvalId === rec.approvalId)) evidence.approvalsUsed.push(rec);
+    }
+    taints = nextTaints(taints, policy, tool, decision);
+
+    // Masked hash-chained operator audit log (evidence keeps full arguments for replay).
+    if (opts.auditFile) {
+      const entry = {
+        seq, ts, tool,
+        arguments: maskArguments(callArgs, maskKeys),
+        paramsFingerprint: fingerprint,
+        decision: decision.decision, code: decision.code, layer: decision.layer, reason: decision.reason,
+        approvalId: receipt.approvalId,
+        requestId: receipt.requestId,
+        policyDigest: digest,
+        prevHash: auditPrev,
+      };
+      entry.hash = await sha256Hex(canonical(entry));
+      auditPrev = entry.hash;
+      appendJsonl(opts.auditFile, entry);
+    }
+
+    if (decision.decision === 'approval_required' && opts.pendingFile) {
+      const already = readPending(opts.pendingFile).some((p) => p.approvalId === decision.approvalId);
+      if (!already) {
+        appendJsonl(opts.pendingFile, {
+          approvalId: decision.approvalId, tool, paramsFingerprint: fingerprint, policyDigest: digest,
+          sessionId, createdAt: ts,
+        });
+      }
+    }
+
+    await persist();
+
+    if (decision.decision === 'allow') {
+      log(`#${seq} ALLOW ${tool} (layer ${decision.layer}${decision.approval ? ', approval ' + decision.approval.approvalId : ''})`);
+      forwardToServer(raw);
+    } else {
+      log(`#${seq} ${decision.code} ${tool} (layer ${decision.layer}) — not forwarded`);
+      sendToClient(denyResponse(msg, decision, fingerprint));
+    }
+  }
+
+  let stdinBuf = '';
+  let clientQueue = Promise.resolve();
+  function enqueueLine(line) {
+    clientQueue = clientQueue.then(async () => {
+      if (!line.trim()) return;
+      let msg;
+      try { msg = JSON.parse(line); } catch { forwardToServer(line); return; }
+      if (msg && msg.method === 'tools/list') {
+        if (msg.id !== undefined) pendingListIds.add(msg.id);
+        forwardToServer(line);
+        return;
+      }
+      if (msg && msg.method === 'tools/call') {
+        await handleToolCall(msg, line);
+        return;
+      }
+      forwardToServer(line);
+    }).catch((e) => {
+      process.stderr.write('[trustgate] internal error: ' + (e && e.stack ? e.stack : e) + '\n');
+    });
+  }
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (chunk) => {
+    stdinBuf += chunk;
+    let idx;
+    while ((idx = stdinBuf.indexOf('\n')) >= 0) {
+      const line = stdinBuf.slice(0, idx).replace(/\r$/, '');
+      stdinBuf = stdinBuf.slice(idx + 1);
+      enqueueLine(line);
+    }
+  });
+  process.stdin.on('end', () => { if (stdinBuf.trim()) { enqueueLine(stdinBuf); stdinBuf = ''; } clientQueue.then(() => { try { child.stdin.end(); } catch { /* ignore */ } }); });
+
+  let childBuf = '';
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => {
+    childBuf += chunk;
+    let idx;
+    while ((idx = childBuf.indexOf('\n')) >= 0) {
+      const line = childBuf.slice(0, idx).replace(/\r$/, '');
+      childBuf = childBuf.slice(idx + 1);
+      if (!line.trim()) continue;
+      let msg;
+      try { msg = JSON.parse(line); } catch { try { process.stdout.write(line + '\n'); } catch { /* ignore */ } continue; }
+      if (msg && msg.id !== undefined && pendingListIds.has(msg.id)) {
+        pendingListIds.delete(msg.id);
+        if (exposeOnlyListed && msg.result && Array.isArray(msg.result.tools)) {
+          msg.result.tools = msg.result.tools.filter((t) => t && typeof t.name === 'string' && Object.prototype.hasOwnProperty.call(policy.tools, t.name));
+        }
+        try { process.stdout.write(JSON.stringify(msg) + '\n'); } catch { /* ignore */ }
+      } else {
+        try { process.stdout.write(line + '\n'); } catch { /* ignore */ }
+      }
+    }
+  });
+
+  async function finalize() {
+    if (finalWritten) return;
+    finalWritten = true;
+    await clientQueue;
+    await writeChain;
+    await persist();
+  }
+
+  child.on('exit', async (code, signal) => {
+    await finalize();
+    log(`server exited (${signal || code}); session ${sessionId} finalised: ${evidence.counts.calls} calls — ${evidence.counts.allow} allow / ${evidence.counts.deny} deny / ${evidence.counts.approvalRequired} approval_required`);
+    process.exit(0);
+  });
+
+  const shutdown = () => { try { child.kill('SIGTERM'); } catch { /* ignore */ } };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+
+  await persist();
+  log(`session ${sessionId} · policy "${policy.name}" (${digest.slice(0, 16)}…) · server: ${[cmd, ...args].join(' ')}`);
+  log(`audit=${opts.auditFile} evidence=${opts.evidenceFile}${opts.keyFile ? ' signed' : ' unsigned'}`);
+}

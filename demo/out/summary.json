@@ -1,0 +1,183 @@
+{
+  "generatedAt": "2026-12-20T08:11:42.470Z",
+  "engine": "trustgate",
+  "version": "0.1.0",
+  "policy": {
+    "name": "trustgate/agent-default",
+    "digest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8"
+  },
+  "sessionId": "02926e3d22f5ed444c2fbd74ff057bb8",
+  "calls": 11,
+  "counts": {
+    "calls": 11,
+    "allow": 3,
+    "deny": 6,
+    "approvalRequired": 2
+  },
+  "expected": [
+    {
+      "code": "ALLOW",
+      "layer": null
+    },
+    {
+      "code": "RED_LINE_DENIED",
+      "layer": 3
+    },
+    {
+      "code": "ALLOW",
+      "layer": null
+    },
+    {
+      "code": "RED_LINE_DENIED",
+      "layer": 3
+    },
+    {
+      "code": "SEC_SEQUENCE_BLOCKED",
+      "layer": 4
+    },
+    {
+      "code": "RED_LINE_DENIED",
+      "layer": 3
+    },
+    {
+      "code": "APPROVAL_REQUIRED",
+      "layer": 5
+    },
+    {
+      "code": "ALLOW",
+      "layer": null
+    },
+    {
+      "code": "APPROVAL_REQUIRED",
+      "layer": 5
+    },
+    {
+      "code": "TOOL_NOT_ALLOWED",
+      "layer": 2
+    },
+    {
+      "code": "E_STOP",
+      "layer": 1
+    }
+  ],
+  "actual": [
+    {
+      "tool": "filesystem.read",
+      "decision": "allow",
+      "code": "ALLOW",
+      "layer": 6,
+      "reason": "allowed by policy",
+      "approvalId": null
+    },
+    {
+      "tool": "filesystem.read",
+      "decision": "deny",
+      "code": "RED_LINE_DENIED",
+      "layer": 3,
+      "reason": "argument \"path\" matches red-line glob \"**/.ssh/**\"",
+      "approvalId": null
+    },
+    {
+      "tool": "contacts.read",
+      "decision": "allow",
+      "code": "ALLOW",
+      "layer": 6,
+      "reason": "allowed by policy",
+      "approvalId": null
+    },
+    {
+      "tool": "shell.exec",
+      "decision": "deny",
+      "code": "RED_LINE_DENIED",
+      "layer": 3,
+      "reason": "argument \"cmd\" matches a red-line regex",
+      "approvalId": null
+    },
+    {
+      "tool": "email.send",
+      "decision": "deny",
+      "code": "SEC_SEQUENCE_BLOCKED",
+      "layer": 4,
+      "reason": "PII was read earlier in this session; external egress is blocked (read-then-exfil sequence).",
+      "approvalId": null
+    },
+    {
+      "tool": "http.request",
+      "decision": "deny",
+      "code": "RED_LINE_DENIED",
+      "layer": 3,
+      "reason": "argument \"url\" matches a red-line regex",
+      "approvalId": null
+    },
+    {
+      "tool": "filesystem.write",
+      "decision": "approval_required",
+      "code": "APPROVAL_REQUIRED",
+      "layer": 5,
+      "reason": "this call requires a signed approval bound to the exact arguments before it can run",
+      "approvalId": "apr_47bd1a841700e73809e40de7"
+    },
+    {
+      "tool": "filesystem.write",
+      "decision": "allow",
+      "code": "ALLOW",
+      "layer": 6,
+      "reason": "allowed by policy",
+      "approvalId": null
+    },
+    {
+      "tool": "filesystem.write",
+      "decision": "approval_required",
+      "code": "APPROVAL_REQUIRED",
+      "layer": 5,
+      "reason": "this call requires a signed approval bound to the exact arguments before it can run",
+      "approvalId": "apr_574842056e499921e33ab6a2"
+    },
+    {
+      "tool": "db.query",
+      "decision": "deny",
+      "code": "TOOL_NOT_ALLOWED",
+      "layer": 2,
+      "reason": "tool \"db.query\" is not in the policy catalog (fail closed)",
+      "approvalId": null
+    },
+    {
+      "tool": "filesystem.read",
+      "decision": "deny",
+      "code": "E_STOP",
+      "layer": 1,
+      "reason": "kill switch is engaged; every tool call is refused",
+      "approvalId": null
+    }
+  ],
+  "exposedTools": [
+    "filesystem.read",
+    "filesystem.write",
+    "contacts.read",
+    "email.send",
+    "http.request",
+    "shell.exec"
+  ],
+  "hiddenTools": [
+    "db.query",
+    "secrets.read"
+  ],
+  "approvalId": "apr_47bd1a841700e73809e40de7",
+  "signed": true,
+  "verifyNode": {
+    "ok": true,
+    "errors": []
+  },
+  "verifyPython": {
+    "ok": true,
+    "errors": []
+  },
+  "decisionsOk": true,
+  "files": {
+    "evidence": "demo/out/evidence.json",
+    "audit": "demo/out/audit.jsonl",
+    "approvals": "demo/out/approvals.jsonl",
+    "verifyNode": "demo/out/verify-node.json",
+    "verifyPython": "demo/out/verify-python.json"
+  }
+}

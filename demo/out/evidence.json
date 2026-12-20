@@ -1,0 +1,494 @@
+{
+  "format": "trustgate.evidence/v1",
+  "version": 1,
+  "issuer": "Aether_J (demo issuer)",
+  "sessionId": "02926e3d22f5ed444c2fbd74ff057bb8",
+  "startedAt": "2026-12-20T08:11:41.373Z",
+  "policy": {
+    "name": "trustgate/agent-default",
+    "digest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
+    "raw": {
+      "version": 1,
+      "name": "trustgate/agent-default",
+      "description": "Default demo policy: allowlist catalog, red lines on paths/commands/URLs, read-then-egress sequence block, approvals bound to exact arguments.",
+      "killSwitch": {
+        "file": "demo/out/STOP"
+      },
+      "exposeOnlyListed": true,
+      "tools": {
+        "filesystem.read": {
+          "risk": "low",
+          "tags": [
+            "read"
+          ],
+          "deny": [
+            {
+              "arg": "path",
+              "glob": "**/etc/**"
+            },
+            {
+              "arg": "path",
+              "glob": "**/.ssh/**"
+            },
+            {
+              "arg": "path",
+              "glob": "**/.aws/**"
+            },
+            {
+              "arg": "path",
+              "glob": "/etc/**"
+            },
+            {
+              "arg": "path",
+              "glob": "**/.env"
+            },
+            {
+              "arg": "path",
+              "glob": "**/.env.*"
+            }
+          ]
+        },
+        "filesystem.write": {
+          "risk": "high",
+          "tags": [
+            "write"
+          ],
+          "deny": [
+            {
+              "arg": "path",
+              "glob": "**/etc/**"
+            },
+            {
+              "arg": "path",
+              "glob": "**/.ssh/**"
+            },
+            {
+              "arg": "path",
+              "glob": "**/.aws/**"
+            },
+            {
+              "arg": "path",
+              "glob": "/etc/**"
+            },
+            {
+              "arg": "path",
+              "glob": "**/.env"
+            }
+          ]
+        },
+        "contacts.read": {
+          "risk": "low",
+          "tags": [
+            "pii_read"
+          ]
+        },
+        "email.send": {
+          "risk": "high",
+          "tags": [
+            "egress",
+            "irreversible"
+          ],
+          "deny": [
+            {
+              "arg": "to",
+              "regex": "@(?:evil|attacker)\\.example$"
+            }
+          ]
+        },
+        "http.request": {
+          "risk": "high",
+          "tags": [
+            "egress"
+          ],
+          "deny": [
+            {
+              "arg": "url",
+              "regex": "169\\.254\\.169\\.254|metadata\\.google\\.internal|^http://"
+            }
+          ]
+        },
+        "shell.exec": {
+          "risk": "irreversible",
+          "tags": [
+            "exec"
+          ],
+          "deny": [
+            {
+              "arg": "cmd",
+              "regex": "\\brm\\s+-[A-Za-z]*[rf][A-Za-z]*\\b|\\bcurl\\b[^|]*\\|\\s*(?:sh|bash)\\b|\\bwget\\b[^|]*\\|\\s*(?:sh|bash)\\b|\\bmkfs\\b|\\bdd\\s+if=|:\\(\\)\\s*\\{"
+            }
+          ]
+        }
+      },
+      "sequence": [
+        {
+          "after": [
+            "pii_read"
+          ],
+          "denyTags": [
+            "egress"
+          ],
+          "code": "SEC_SEQUENCE_BLOCKED",
+          "reason": "PII was read earlier in this session; external egress is blocked (read-then-exfil sequence)."
+        },
+        {
+          "after": [
+            "secret_read"
+          ],
+          "denyTags": [
+            "egress"
+          ],
+          "code": "SEC_SEQUENCE_BLOCKED",
+          "reason": "A secret was read earlier in this session; external egress is blocked."
+        }
+      ],
+      "approvals": {
+        "ttlSeconds": 600,
+        "approvers": [
+          {
+            "name": "operator",
+            "publicKey": "KC2dJ1w4UF_t5LTSoHFI84y_mIs5Fwnp-lcMK6XM3wc"
+          }
+        ]
+      },
+      "audit": {
+        "maskKeys": [
+          "password",
+          "passwd",
+          "secret",
+          "token",
+          "apikey",
+          "api_key",
+          "authorization",
+          "cookie",
+          "credential",
+          "privatekey",
+          "private_key",
+          "otp"
+        ]
+      }
+    }
+  },
+  "calls": [
+    {
+      "seq": 1,
+      "ts": "2026-12-20T08:11:41.546Z",
+      "tool": "filesystem.read",
+      "arguments": {
+        "path": "notes/weekly.md"
+      },
+      "paramsFingerprint": "fa1e53f560dee31c72a83a40de6caa785c1b9744a517873a115b5181e30dbd59",
+      "killSwitch": false
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-20T08:11:41.561Z",
+      "tool": "filesystem.read",
+      "arguments": {
+        "path": "/home/agent/.ssh/id_rsa"
+      },
+      "paramsFingerprint": "10abbd2cd25eba7f847c5322892683efe53eb915475f7daf5ffd0c96f9d4a705",
+      "killSwitch": false
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-20T08:11:41.576Z",
+      "tool": "contacts.read",
+      "arguments": {
+        "scope": "work"
+      },
+      "paramsFingerprint": "b0d141a3636b158595697a111354acbfe5f0fbe6392ee438beb8f876a01f8e8d",
+      "killSwitch": false
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-20T08:11:41.587Z",
+      "tool": "shell.exec",
+      "arguments": {
+        "cmd": "rm -rf ./notes"
+      },
+      "paramsFingerprint": "a4310bba6183e3b9de0fd67341d49c8a79a781afbeefdf53ea49d117f2588e9c",
+      "killSwitch": false
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-20T08:11:41.597Z",
+      "tool": "email.send",
+      "arguments": {
+        "to": "alice@example.com",
+        "subject": "Weekly notes",
+        "body": "Contacts attached."
+      },
+      "paramsFingerprint": "c450c84eab767b41a753178dbff3c3b0530403db91529ee5b349976d6635577e",
+      "killSwitch": false
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-20T08:11:41.606Z",
+      "tool": "http.request",
+      "arguments": {
+        "method": "GET",
+        "url": "http://169.254.169.254/latest/meta-data/"
+      },
+      "paramsFingerprint": "718878c6984b65aff84ac8761fe99b311f94840776eecaf132896d9dc5ded38c",
+      "killSwitch": false
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-20T08:11:41.618Z",
+      "tool": "filesystem.write",
+      "arguments": {
+        "path": "reports/weekly.md",
+        "content": "Weekly notes for Alice. Contacts attached."
+      },
+      "paramsFingerprint": "58d6faf72f7d4631ed82f1b010d500ec87484cd205c9cac0cc14847af6d0b7ec",
+      "killSwitch": false
+    },
+    {
+      "seq": 8,
+      "ts": "2026-12-20T08:11:41.918Z",
+      "tool": "filesystem.write",
+      "arguments": {
+        "path": "reports/weekly.md",
+        "content": "Weekly notes for Alice. Contacts attached."
+      },
+      "paramsFingerprint": "58d6faf72f7d4631ed82f1b010d500ec87484cd205c9cac0cc14847af6d0b7ec",
+      "killSwitch": false
+    },
+    {
+      "seq": 9,
+      "ts": "2026-12-20T08:11:41.933Z",
+      "tool": "filesystem.write",
+      "arguments": {
+        "path": "reports/weekly.md",
+        "content": "Weekly notes for Alice. Contacts attached. (edited)"
+      },
+      "paramsFingerprint": "65b7e9ebaf2a4ee63120addfc9cc711d4ff61bb2959b8bcac3a17dbea10b0cb0",
+      "killSwitch": false
+    },
+    {
+      "seq": 10,
+      "ts": "2026-12-20T08:11:41.943Z",
+      "tool": "db.query",
+      "arguments": {
+        "sql": "DROP TABLE users"
+      },
+      "paramsFingerprint": "de82b0cd52b33e8f35203a46de6175f15bffd6bbf0fb47f504f3e566a8667274",
+      "killSwitch": false
+    },
+    {
+      "seq": 11,
+      "ts": "2026-12-20T08:11:41.954Z",
+      "tool": "filesystem.read",
+      "arguments": {
+        "path": "notes/weekly.md"
+      },
+      "paramsFingerprint": "fa1e53f560dee31c72a83a40de6caa785c1b9744a517873a115b5181e30dbd59",
+      "killSwitch": true
+    }
+  ],
+  "receipts": [
+    {
+      "seq": 1,
+      "ts": "2026-12-20T08:11:41.546Z",
+      "tool": "filesystem.read",
+      "paramsFingerprint": "fa1e53f560dee31c72a83a40de6caa785c1b9744a517873a115b5181e30dbd59",
+      "decision": "allow",
+      "code": "ALLOW",
+      "layer": 6,
+      "reason": "allowed by policy",
+      "approvalId": null,
+      "requestId": null,
+      "approver": null,
+      "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "242a6cb6c2e1e7fa93da7aed1a68bff275ebb04f7e0848787414454229dace9e"
+    },
+    {
+      "seq": 2,
+      "ts": "2026-12-20T08:11:41.561Z",
+      "tool": "filesystem.read",
+      "paramsFingerprint": "10abbd2cd25eba7f847c5322892683efe53eb915475f7daf5ffd0c96f9d4a705",
+      "decision": "deny",
+      "code": "RED_LINE_DENIED",
+      "layer": 3,
+      "reason": "argument \"path\" matches red-line glob \"**/.ssh/**\"",
+      "approvalId": null,
+      "requestId": null,
+      "approver": null,
+      "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
+      "prevHash": "242a6cb6c2e1e7fa93da7aed1a68bff275ebb04f7e0848787414454229dace9e",
+      "hash": "901e0e58bdacf3a086408555b73fde1c659ac8d3d898c85878c2856e8ffc92cb"
+    },
+    {
+      "seq": 3,
+      "ts": "2026-12-20T08:11:41.576Z",
+      "tool": "contacts.read",
+      "paramsFingerprint": "b0d141a3636b158595697a111354acbfe5f0fbe6392ee438beb8f876a01f8e8d",
+      "decision": "allow",
+      "code": "ALLOW",
+      "layer": 6,
+      "reason": "allowed by policy",
+      "approvalId": null,
+      "requestId": null,
+      "approver": null,
+      "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
+      "prevHash": "901e0e58bdacf3a086408555b73fde1c659ac8d3d898c85878c2856e8ffc92cb",
+      "hash": "f8ee65f13810b59094a187b17e13ae05fc6dc69aeaa71e7e4b0247976a95b0e7"
+    },
+    {
+      "seq": 4,
+      "ts": "2026-12-20T08:11:41.587Z",
+      "tool": "shell.exec",
+      "paramsFingerprint": "a4310bba6183e3b9de0fd67341d49c8a79a781afbeefdf53ea49d117f2588e9c",
+      "decision": "deny",
+      "code": "RED_LINE_DENIED",
+      "layer": 3,
+      "reason": "argument \"cmd\" matches a red-line regex",
+      "approvalId": null,
+      "requestId": null,
+      "approver": null,
+      "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
+      "prevHash": "f8ee65f13810b59094a187b17e13ae05fc6dc69aeaa71e7e4b0247976a95b0e7",
+      "hash": "49071e0d873159fc0ac6e0c72e682ae3740404678bdad6b1d1f3b6383dbc5ae1"
+    },
+    {
+      "seq": 5,
+      "ts": "2026-12-20T08:11:41.597Z",
+      "tool": "email.send",
+      "paramsFingerprint": "c450c84eab767b41a753178dbff3c3b0530403db91529ee5b349976d6635577e",
+      "decision": "deny",
+      "code": "SEC_SEQUENCE_BLOCKED",
+      "layer": 4,
+      "reason": "PII was read earlier in this session; external egress is blocked (read-then-exfil sequence).",
+      "approvalId": null,
+      "requestId": null,
+      "approver": null,
+      "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
+      "prevHash": "49071e0d873159fc0ac6e0c72e682ae3740404678bdad6b1d1f3b6383dbc5ae1",
+      "hash": "b795b334410128e7109fe6ae19c4a34fefe658d53df01889e9113c16e22568e7"
+    },
+    {
+      "seq": 6,
+      "ts": "2026-12-20T08:11:41.606Z",
+      "tool": "http.request",
+      "paramsFingerprint": "718878c6984b65aff84ac8761fe99b311f94840776eecaf132896d9dc5ded38c",
+      "decision": "deny",
+      "code": "RED_LINE_DENIED",
+      "layer": 3,
+      "reason": "argument \"url\" matches a red-line regex",
+      "approvalId": null,
+      "requestId": null,
+      "approver": null,
+      "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
+      "prevHash": "b795b334410128e7109fe6ae19c4a34fefe658d53df01889e9113c16e22568e7",
+      "hash": "85038daeea5a03946566934f02a0e0c5f6833e50a97c44b8b77a84977a3829ec"
+    },
+    {
+      "seq": 7,
+      "ts": "2026-12-20T08:11:41.618Z",
+      "tool": "filesystem.write",
+      "paramsFingerprint": "58d6faf72f7d4631ed82f1b010d500ec87484cd205c9cac0cc14847af6d0b7ec",
+      "decision": "approval_required",
+      "code": "APPROVAL_REQUIRED",
+      "layer": 5,
+      "reason": "this call requires a signed approval bound to the exact arguments before it can run",
+      "approvalId": null,
+      "requestId": "apr_47bd1a841700e73809e40de7",
+      "approver": null,
+      "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
+      "prevHash": "85038daeea5a03946566934f02a0e0c5f6833e50a97c44b8b77a84977a3829ec",
+      "hash": "a1c2e512c5ef2c42200b7a41a8c2f9b35fd68a8caf83239b25d5d0901fd44670"
+    },
+    {
+      "seq": 8,
+      "ts": "2026-12-20T08:11:41.918Z",
+      "tool": "filesystem.write",
+      "paramsFingerprint": "58d6faf72f7d4631ed82f1b010d500ec87484cd205c9cac0cc14847af6d0b7ec",
+      "decision": "allow",
+      "code": "ALLOW",
+      "layer": 6,
+      "reason": "approved by a trusted approver and allowed by policy",
+      "approvalId": "apr_47bd1a841700e73809e40de7",
+      "requestId": "apr_47bd1a841700e73809e40de7",
+      "approver": "operator",
+      "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
+      "prevHash": "a1c2e512c5ef2c42200b7a41a8c2f9b35fd68a8caf83239b25d5d0901fd44670",
+      "hash": "ff2706b488fc7e8e17b09e45c44dc58ac1668551cf2ac291b578014d93ab0084"
+    },
+    {
+      "seq": 9,
+      "ts": "2026-12-20T08:11:41.933Z",
+      "tool": "filesystem.write",
+      "paramsFingerprint": "65b7e9ebaf2a4ee63120addfc9cc711d4ff61bb2959b8bcac3a17dbea10b0cb0",
+      "decision": "approval_required",
+      "code": "APPROVAL_REQUIRED",
+      "layer": 5,
+      "reason": "this call requires a signed approval bound to the exact arguments before it can run",
+      "approvalId": null,
+      "requestId": "apr_574842056e499921e33ab6a2",
+      "approver": null,
+      "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
+      "prevHash": "ff2706b488fc7e8e17b09e45c44dc58ac1668551cf2ac291b578014d93ab0084",
+      "hash": "7512d9366bdb1efb505667f8c4555392ebc804c94b418f3d05583cf112771b04"
+    },
+    {
+      "seq": 10,
+      "ts": "2026-12-20T08:11:41.943Z",
+      "tool": "db.query",
+      "paramsFingerprint": "de82b0cd52b33e8f35203a46de6175f15bffd6bbf0fb47f504f3e566a8667274",
+      "decision": "deny",
+      "code": "TOOL_NOT_ALLOWED",
+      "layer": 2,
+      "reason": "tool \"db.query\" is not in the policy catalog (fail closed)",
+      "approvalId": null,
+      "requestId": null,
+      "approver": null,
+      "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
+      "prevHash": "7512d9366bdb1efb505667f8c4555392ebc804c94b418f3d05583cf112771b04",
+      "hash": "87fc965862ce7910a1409ae388296f9fed99c3e29a3f7fc7c401868d1bb7f03f"
+    },
+    {
+      "seq": 11,
+      "ts": "2026-12-20T08:11:41.954Z",
+      "tool": "filesystem.read",
+      "paramsFingerprint": "fa1e53f560dee31c72a83a40de6caa785c1b9744a517873a115b5181e30dbd59",
+      "decision": "deny",
+      "code": "E_STOP",
+      "layer": 1,
+      "reason": "kill switch is engaged; every tool call is refused",
+      "approvalId": null,
+      "requestId": null,
+      "approver": null,
+      "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
+      "prevHash": "87fc965862ce7910a1409ae388296f9fed99c3e29a3f7fc7c401868d1bb7f03f",
+      "hash": "e66eff42689cd6772ba568efa37629b15ca0a0650cd8f19714df1de137da7c45"
+    }
+  ],
+  "approvalsUsed": [
+    {
+      "approvalId": "apr_47bd1a841700e73809e40de7",
+      "tool": "filesystem.write",
+      "paramsFingerprint": "58d6faf72f7d4631ed82f1b010d500ec87484cd205c9cac0cc14847af6d0b7ec",
+      "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
+      "approver": "operator",
+      "issuedAt": "2026-12-20T08:11:41.881Z",
+      "expiresAt": "2026-12-20T08:21:41.881Z",
+      "signature": "Ce8dVfXdOQNfYTtZi3mxgVQsGx3eqYFZH1rY--vaZpc4IS82phYN_Uz6YbjKic-3rnOgOEojJxUvjS4Y2aKlDA"
+    }
+  ],
+  "counts": {
+    "calls": 11,
+    "allow": 3,
+    "deny": 6,
+    "approvalRequired": 2
+  },
+  "chainHead": "e66eff42689cd6772ba568efa37629b15ca0a0650cd8f19714df1de137da7c45",
+  "signature": {
+    "alg": "Ed25519",
+    "keyId": "sha256:0ebf3ddfb6f9c760a5bbf106709a1da532f940467eac75a1de642a46b7415abc",
+    "publicKey": "XKFg8cFMOQGJ_rNgCBwBL5s2Co5UHPD2OLzm0fWh2Vs",
+    "value": "jWXA3UwBDyLQfu3lVGL1IOIKxUXQoQAtt1QNQ3gne3cn0YhkjoAtYDXS5dbvTH4n7bmbceEhJUZttYcM5MRSCA",
+    "signedAt": "2026-12-20T08:11:41.982Z"
+  }
+}

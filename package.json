@@ -1,0 +1,55 @@
+{
+  "name": "trustgate",
+  "version": "0.1.0",
+  "description": "TrustGate — the MCP trust plane. Every tool call becomes a policy decision, and every decision becomes replayable, independently verifiable evidence.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Aether_J (jiangyilun666)",
+  "homepage": "https://aetherj.xin/trustgate/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jiangyilun666/trustgate.git"
+  },
+  "bin": {
+    "trustgate": "bin/trustgate.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node demo/run-demo.mjs",
+    "verify": "node bin/trustgate.mjs verify --evidence demo/out/evidence.json --public-key keys/issuer.pub.json",
+    "verify:py": "python verifiers/verify.py --evidence demo/out/evidence.json --public-key keys/issuer.pub.json",
+    "tamper": "node demo/tamper.mjs",
+    "build:site": "node tools/build-site.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "policies",
+    "verifiers",
+    "demo",
+    "web",
+    "keys",
+    "tools",
+    "README.md",
+    "SPEC.md",
+    "THREAT-MODEL.md",
+    "ARTICLE.md",
+    "LAUNCH.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "mcp",
+    "ai-agents",
+    "agent-security",
+    "policy-engine",
+    "gateway",
+    "audit",
+    "evidence",
+    "ed25519",
+    "replay",
+    "zero-dependencies"
+  ]
+}

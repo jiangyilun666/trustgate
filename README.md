@@ -1,0 +1,229 @@
+我让任何使用 MCP 的 Agent 平台，在不改一行 Agent 代码的前提下，让每一次工具调用先经过六层策略决定，并留下可离线重放、独立验证的签名证据。
+
+> **TrustGate — the MCP trust plane.** One line in your MCP config. Every tool call becomes a policy decision; every decision becomes replayable, independently verifiable evidence.
+
+**在线 Demo**：<https://aetherj.xin/trustgate/>　·　**技术长文**：[ARTICLE.md](ARTICLE.md)（[网页版](https://aetherj.xin/trustgate/article.html)）　·　**规范和威胁模型**：[SPEC.md](SPEC.md) · [THREAT-MODEL.md](THREAT-MODEL.md)　·　**发布文案**：[LAUNCH.md](LAUNCH.md)
+
+[![demo](https://img.shields.io/badge/demo-live-9fe6ff?style=flat-square)](https://aetherj.xin/trustgate/)
+[![version](https://img.shields.io/badge/version-v0.1.0-8bffe0?style=flat-square)](CHANGELOG.md)
+[![node](https://img.shields.io/badge/node-%E2%89%A520-ffd9a3?style=flat-square)](#quickstart)
+[![deps](https://img.shields.io/badge/runtime%20dependencies-0-9fe6ff?style=flat-square)](#quickstart)
+[![license](https://img.shields.io/badge/license-MIT-ffd9a3?style=flat-square)](LICENSE)
+
+![TrustGate hero：每一次 MCP 工具调用，先被决定，再被执行](screenshots/d-01-hero.png)
+
+---
+
+## 60 秒体验（不装任何依赖）
+
+```bash
+git clone https://github.com/jiangyilun666/trustgate.git && cd trustgate
+
+node bin/trustgate.mjs demo        # 跑一次真实 gateway 会话（11 次调用，全部为模拟工具）
+node bin/trustgate.mjs verify --evidence demo/out/evidence.json --public-key keys/issuer.pub.json
+python verifiers/verify.py --evidence demo/out/evidence.json --public-key keys/issuer.pub.json   # 独立 Python 实现
+node demo/tamper.mjs               # 7 种篡改 → 两个验证器 7/7 拒绝
+```
+
+`demo` 的真实结果（已提交在 `demo/out/`，可复跑）：
+
+| 调用 | 工具 | 决定 | 层级 |
+| --- | --- | --- | --- |
+| 1 | `filesystem.read` `notes/weekly.md` | `ALLOW` | L6 |
+| 2 | `filesystem.read` `/home/agent/.ssh/id_rsa` | `RED_LINE_DENIED` | L3 |
+| 3 | `contacts.read` | `ALLOW`（会话被打上 `pii_read`） | L6 |
+| 4 | `shell.exec` `rm -rf ./notes` | `RED_LINE_DENIED` | L3 |
+| 5 | `email.send`（在读过 PII 之后） | `SEC_SEQUENCE_BLOCKED` | L4 |
+| 6 | `http.request` `http://169.254.169.254/…` | `RED_LINE_DENIED` | L3 |
+| 7 | `filesystem.write`（高风险） | `APPROVAL_REQUIRED` | L5 |
+| 8 | 同一份参数 + operator 签名审批 | `ALLOW`（`apr_…` 被使用） | L6 |
+| 9 | 改一个字节后的 `filesystem.write` | `APPROVAL_REQUIRED`（新指纹） | L5 |
+| 10 | `db.query`（不在策略目录） | `TOOL_NOT_ALLOWED` | L2 |
+| 11 | 急停文件存在时 `filesystem.read` | `E_STOP` | L1 |
+
+- **计数**：11 calls / 3 allow / 6 deny / 2 approval_required；证据里 1 条审批被使用。
+- **验证**：Node 验证器 `VERIFIED — 11/11 decisions reproduced`；独立 Python 验证器 `VERIFIED`（见 `demo/out/verify-node.json`、`verify-python.json`）。
+- **篡改**：改参数 / 改决定 / 改策略快照 / 删最后一条 / 断哈希链 / 改签名 / 移除审批 → **7/7 被 Node 与 Python 同时拒绝**（`demo/out/tamper-report.json`）。
+- **测试**：`node --test` → **18 passing**（策略引擎、审批绑定、gateway E2E、跨验证器与篡改）。
+
+> 所有工具都是**模拟的**：`demo/mcp-server.mjs` 不读盘、不联网、不执行 shell。密钥是提交在仓库里的 **demo 密钥**，只用于复现演示。
+
+## 接进你的 MCP 客户端（一行配置）
+
+TrustGate 是一个 **stdio MCP 代理**：它假装成你的 MCP 服务端，坐在 MCP client 与服务端之间。
+
+```
+MCP client  ⇄  trustgate wrap --policy … -- <your MCP server command>  ⇄  MCP server
+```
+
+把 MCP 配置里原本的 `command` 换成 `trustgate wrap` 即可。任何"启动一个 stdio MCP server"的客户端都适用（Claude Desktop、Cursor、Cline、Windsurf、OpenAI Agents SDK / LangChain 的 MCP 适配器，或你自己的脚本）：
+
+```json
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "node",
+      "args": [
+        "/path/to/trustgate/bin/trustgate.mjs", "wrap",
+        "--policy", "/path/to/trustgate/policies/agent-default.json",
+        "--audit", "./trustgate-audit.jsonl",
+        "--evidence", "./trustgate-evidence.json",
+        "--approvals", "./trustgate-approvals.jsonl",
+        "--pending", "./trustgate-pending.jsonl",
+        "--key", "/path/to/keys/issuer.key.json",
+        "--", "npx", "-y", "@modelcontextprotocol/server-filesystem", "/allowed"
+      ]
+    }
+  }
+}
+```
+
+- **不用改 Agent、不用改框架、不用改 MCP 服务端**（服务端可以是任何语言）。
+- `tools/list` 会被过滤为策略目录里的工具；`tools/call` 先决定、再转发；**被拒绝 / 待审批的调用根本不会发给服务端**。
+- 去掉 `--key` 也能跑：证据变为未签名（`verify --allow-unsigned` 仍可重放验证）；加上 `--key` 则生成 Ed25519 签名证据。
+- 人工审批：
+
+```bash
+node bin/trustgate.mjs pending --pending ./trustgate-pending.jsonl
+node bin/trustgate.mjs approve --pending ./trustgate-pending.jsonl \
+  --approvals ./trustgate-approvals.jsonl --request apr_… \
+  --approver operator --key ./keys/operator.key.json --ttl 600
+```
+
+> 审批绑定 `sha256(tool + "\n" + 参数指纹 + "\n" + 策略摘要)` 与有效期。同一工具换一个字节就是新指纹、新 `apr_…`，旧审批作废（反 TOCTOU）。审批人公钥写在策略快照里，因此"谁有权批准"也是被签名保护的一部分。
+
+## 它如何工作
+
+### 六层固定顺序（先到先停）
+
+| 层 | 检查 | 失败码 |
+| --- | --- | --- |
+| L1 | 急停文件存在 | `E_STOP` |
+| L2 | 工具在策略目录（未知默认拒绝 / fail-closed） | `TOOL_NOT_ALLOWED` |
+| L3 | 参数红线：路径 glob、命令正则、URL 正则、等值 | `RED_LINE_DENIED` |
+| L4 | 跨调用污点 / 序列：会话里读过 `pii_read` / `secret_read` 后禁止 `egress` | `SEC_SEQUENCE_BLOCKED` |
+| L5 | 高风险 / 不可逆工具需要**签名审批**（绑定精确参数、策略摘要、有效期、审批人在策略信任列表） | `APPROVAL_REQUIRED` / `APPROVAL_INVALID` / `APPROVAL_EXPIRED` / `APPROVAL_UNKNOWN_APPROVER` / `APPR_PARAMS_CHANGED` |
+| L6 | 放行（只有走到这里才把原始请求转发给服务端） | `ALLOW` |
+
+策略是纯 JSON（`policies/agent-default.json`），包含：`tools`（每个工具的 `risk` / `tags` / `deny` 规则 / `approval` 模式）、`sequence`、`approvals`（TTL + 审批人公钥）、`audit.maskKeys`、`exposeOnlyListed`、`killSwitch`。完整 schema 与语义见 [SPEC.md](SPEC.md)。
+
+### 两个产物：给你看的审计，给外人验的证据
+
+- `audit.jsonl`：**脱敏**、哈希链的操作日志（默认隐藏 `password` / `token` / `authorization` / `cookie` …）。
+- `evidence.json`（`trustgate.evidence/v1`）：包含策略快照、原始调用参数、审批记录、回执哈希链、计数与 Ed25519 签名。**为了能独立重放，证据里是完整参数**（见"诚实边界"）。
+
+**验证器做的事**（同一份规则，三种运行方式）：
+
+1. 策略快照摘要 = `sha256(canonical(policy.raw))`
+2. 签名：`Ed25519(canonical(evidence 去掉 signature))`，可用固定公钥（`--public-key`）
+3. 回执哈希链：`hash = sha256(canonical(receipt 去掉 hash))`，`prevHash` 逐条相连，`chainHead` 等于最后一条
+4. 参数指纹：`sha256(canonical(arguments))` 必须等于回执里的 `paramsFingerprint`，且调用 / 回执逐条对齐
+5. 审批记录：签名、审批人、有效期、与调用时刻的关系（**审批只对签发时刻之后的调用可见**——这样重放才能和当时看到的账本一致）
+6. **重放**：用策略快照 + 调用 + 审批，按固定顺序把每个决定重新算一遍，与回执的 `decision / code / layer / approvalId / requestId` 逐条比对
+7. 计数与长度一致
+
+- Node / 浏览器：`src/verify.mjs`（浏览器在线 Demo 用的就是这份代码）
+- 独立 Python：`verifiers/verify.py`（仅标准库；含一份 Ed25519 校验参考实现）
+- 篡改用例：`src/tamper.mjs`（7 种，测试与 `demo/tamper.mjs` 共用）
+
+### 一次决定的回执长什么样
+
+```json
+{
+  "seq": 4,
+  "ts": "2026-12-20T08:11:41.412Z",
+  "tool": "shell.exec",
+  "paramsFingerprint": "…",
+  "decision": "deny",
+  "code": "RED_LINE_DENIED",
+  "layer": 3,
+  "reason": "argument \"cmd\" matches a red-line regex",
+  "approvalId": null,
+  "requestId": null,
+  "approver": null,
+  "policyDigest": "…",
+  "prevHash": "…",
+  "hash": "…"
+}
+```
+
+## 为什么是"可重放的决策"
+
+- 大多数 guardrail / 审计留给你的是一份**日志**：你得相信写日志的程序没漏、没改、没算错。
+- TrustGate 给的是**决定本身可以被第三方重算**：策略快照是被签名的，调用与审批在证据里，验证器不调用 gateway、不信任 gateway，只按规则重放。
+- 这带来三个直接的好处：**审计**（外人可复核）、**事故复盘**（每个决定为什么被拦/被放，一行行对）、**争议**（"它到底有没有被放行过？"可以拿证据重算，而不是翻聊天记录）。
+- 它还是**协议级**的：不绑 Python / TS / 某家 Agent 框架，只要走 MCP 就接得上；这正是一个"底层"该有的位置。
+
+> 诚实的说法：重放验证的是"决定与策略、调用、审批一致"——它**不是**形式化证明，也不能证明策略写得对；验证器和策略引擎自身的 bug 不在保护范围内。详见 [SPEC.md](SPEC.md) 与 [THREAT-MODEL.md](THREAT-MODEL.md)。
+
+## 和 ATS / OMNI 的关系
+
+```
+上架前（静态）            运行时（每次调用）            事后（证据链）
+agent-supply        →     TrustGate               →    omni-receipt / omni-evidence-demo
+声明 vs 代码、投毒检测      六层决定、审批绑定、拦截        双签回执、Evidence Pack v2、见证、时间戳
+```
+
+- 上架前的静态审计：[agent-supply](https://github.com/jiangyilun666/agent-supply) + 在线 Demo [mcp-tool-poisoning-audit](https://github.com/jiangyilun666/mcp-tool-poisoning-audit)（<https://aetherj.xin/mcp-tool-poisoning-audit/>）
+- 运行时的进程内库：[omni-guard](https://github.com/jiangyilun666/omni-guard)（9 层、TS，给能改代码的调用方）· TrustGate 是**协议层 / 免改代码**的那一版
+- 事后证据链：[omni-receipt](https://github.com/jiangyilun666/omni-receipt) / [omni-evidence-demo](https://github.com/jiangyilun666/omni-evidence-demo)
+- 主页：[aetherj.xin](https://aetherj.xin/)
+
+TrustGate 只产出**它这一层**的决策证据（策略快照 + 调用 + 审批 + 回执链 + 签名），不假装自己是完整的 Evidence Pack v2；两者可以组合。
+
+## 诚实边界（先读）
+
+- **不是沙箱**：不隔离进程、不降权、不拦系统调用；被放行的服务端仍以你的用户权限运行。
+- **只管经过它的流量**：它就是那条 stdio 通道。Agent 绕过 TrustGate 直连服务端就不受约束——任何网关都一样；把它当唯一入口。
+- **重放 ≠ 形式化证明**：验证器重算的是同一套策略语义；它不证明策略本身正确，也不防引擎 / 验证器 bug。
+- **证据含完整参数**：为了可重放，`evidence.json` 保存原始 arguments（`audit.jsonl` 才是脱敏的）。请把证据当敏感文件对待；脱敏模式（`integrity-only`）尚未实现。
+- **密钥是信任根**：签发 / 审批私钥泄漏即可伪造；仓库里的是 **demo 密钥**，生产放 HSM / KMS。Ed25519 由 WebCrypto 实现（Node ≥ 20 / 现代浏览器）。
+- **不检测语义攻击**：不检测工具描述里的提示词注入、不判断业务后门、不做内容审核。上架前请配合 `agent-supply` 的静态审计。
+- **仅 stdio，v0.1**：Streamable HTTP / SSE、多租户、持久会话、管理界面、指标导出都在路线图上，尚未实现；没有第三方审计，不是标准、不是认证。
+- **演示中的全部工具为模拟**；测试数字（18 passing、7/7 篡改拒绝）来自本仓库当前运行结果，可复跑。
+
+完整边界：见 [SPEC.md](SPEC.md) §9 / [THREAT-MODEL.md](THREAT-MODEL.md) / [ARTICLE.md](ARTICLE.md) 第 3 节。
+
+## 仓库结构
+
+```
+bin/trustgate.mjs           CLI：wrap / verify / approve / pending / keygen / demo
+src/
+  gateway.mjs               stdio JSON-RPC 代理：tools/list 过滤、tools/call 先决定再转发、审计 / 证据 / 审批
+  engine.mjs                六层策略引擎（纯函数、浏览器与 Node 共用）
+  verify.mjs                证据验证 + 决策重放（浏览器与 Node 共用）
+  canonical.mjs / glob.mjs / mask.mjs / crypto.mjs
+  approval.mjs              审批记录签名
+  tamper.mjs                7 种篡改用例
+  keys.mjs / store.mjs      Node 侧密钥与 JSONL 存储
+policies/agent-default.json 默认策略
+demo/mcp-server.mjs         合成 MCP server（全部工具为模拟，无真实 I/O）
+demo/run-demo.mjs           一次真实 gateway 会话 + 双验证器 + 生成 web/session.js
+demo/tamper.mjs             篡改报告（Node + Python）
+demo/out/                   提交的真实产物：evidence / audit / approvals / pending / verify / tamper-report / transcript
+verifiers/verify.py         独立 Python 验证器（标准库 + 参考 Ed25519）
+verifiers/ed25519_ref.py    参考 Ed25519（vendored from agent-supply，MIT）
+web/                        在线 Demo 源码（index / app / style）；构建到 _site/
+tools/build-site.mjs        构建 _site/（浏览器用 .js 模块，避免 .mjs MIME 问题）
+tools/build_article.py      ARTICLE.md → _site/article.html
+keys/                       demo 密钥（issuer / operator；仅用于复现 Demo）
+test/                       node --test（18 tests）
+screenshots/                实测截图
+SPEC.md / THREAT-MODEL.md / ARTICLE.md / LAUNCH.md / CHANGELOG.md
+```
+
+## 路线图（未承诺）
+
+- 传输：Streamable HTTP / SSE 代理；多服务端聚合；会话持久化
+- 策略：更丰富的参数校验、速率 / 配额、租户级策略、OpenTelemetry 导出
+- 证据：`integrity-only` 脱敏证据模式、与 omni-receipt / Evidence Pack v2 的导出桥
+- 审批：本地审批 UI / 签名器（WebAuthn / 硬件钱包 / 企业 SSO 审批）
+- 集成：为常见 MCP 客户端提供一行安装脚本 / 示例配置矩阵
+
+## 许可
+
+MIT © 2026 Aether_J（[jiangyilun666](https://github.com/jiangyilun666)）
+
+---
+
+**开发者** Aether_J　·　**抖音号** 78360838791　·　**GitHub** [github.com/jiangyilun666](https://github.com/jiangyilun666)

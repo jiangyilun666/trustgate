@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "name": "trustgate/agent-default",
+  "description": "Default demo policy: allowlist catalog, red lines on paths/commands/URLs, read-then-egress sequence block, approvals bound to exact arguments.",
+  "killSwitch": {
+    "file": "demo/out/STOP"
+  },
+  "exposeOnlyListed": true,
+  "tools": {
+    "filesystem.read": {
+      "risk": "low",
+      "tags": [
+        "read"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env.*"
+        }
+      ]
+    },
+    "filesystem.write": {
+      "risk": "high",
+      "tags": [
+        "write"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env"
+        }
+      ]
+    },
+    "contacts.read": {
+      "risk": "low",
+      "tags": [
+        "pii_read"
+      ]
+    },
+    "email.send": {
+      "risk": "high",
+      "tags": [
+        "egress",
+        "irreversible"
+      ],
+      "deny": [
+        {
+          "arg": "to",
+          "regex": "@(?:evil|attacker)\\.example$"
+        }
+      ]
+    },
+    "http.request": {
+      "risk": "high",
+      "tags": [
+        "egress"
+      ],
+      "deny": [
+        {
+          "arg": "url",
+          "regex": "169\\.254\\.169\\.254|metadata\\.google\\.internal|^http://"
+        }
+      ]
+    },
+    "shell.exec": {
+      "risk": "irreversible",
+      "tags": [
+        "exec"
+      ],
+      "deny": [
+        {
+          "arg": "cmd",
+          "regex": "\\brm\\s+-[A-Za-z]*[rf][A-Za-z]*\\b|\\bcurl\\b[^|]*\\|\\s*(?:sh|bash)\\b|\\bwget\\b[^|]*\\|\\s*(?:sh|bash)\\b|\\bmkfs\\b|\\bdd\\s+if=|:\\(\\)\\s*\\{"
+        }
+      ]
+    }
+  },
+  "sequence": [
+    {
+      "after": [
+        "pii_read"
+      ],
+      "denyTags": [
+        "egress"
+      ],
+      "code": "SEC_SEQUENCE_BLOCKED",
+      "reason": "PII was read earlier in this session; external egress is blocked (read-then-exfil sequence)."
+    },
+    {
+      "after": [
+        "secret_read"
+      ],
+      "denyTags": [
+        "egress"
+      ],
+      "code": "SEC_SEQUENCE_BLOCKED",
+      "reason": "A secret was read earlier in this session; external egress is blocked."
+    }
+  ],
+  "approvals": {
+    "ttlSeconds": 600,
+    "approvers": [
+      {
+        "name": "operator",
+        "publicKey": "KC2dJ1w4UF_t5LTSoHFI84y_mIs5Fwnp-lcMK6XM3wc"
+      }
+    ]
+  },
+  "audit": {
+    "maskKeys": [
+      "password",
+      "passwd",
+      "secret",
+      "token",
+      "apikey",
+      "api_key",
+      "authorization",
+      "cookie",
+      "credential",
+      "privatekey",
+      "private_key",
+      "otp"
+    ]
+  }
+}

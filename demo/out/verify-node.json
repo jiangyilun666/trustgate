@@ -1,0 +1,313 @@
+{
+  "ok": true,
+  "errors": [],
+  "checks": {
+    "format": true,
+    "policyDigest": true,
+    "signature": true,
+    "chain": true,
+    "fingerprints": true,
+    "approvals": true,
+    "replay": true,
+    "counts": true
+  },
+  "replay": [
+    {
+      "seq": 1,
+      "tool": "filesystem.read",
+      "recomputed": {
+        "decision": "allow",
+        "code": "ALLOW",
+        "layer": 6,
+        "approvalId": null,
+        "requestId": null
+      },
+      "recorded": {
+        "decision": "allow",
+        "code": "ALLOW",
+        "layer": 6,
+        "approvalId": null,
+        "requestId": null
+      },
+      "match": true
+    },
+    {
+      "seq": 2,
+      "tool": "filesystem.read",
+      "recomputed": {
+        "decision": "deny",
+        "code": "RED_LINE_DENIED",
+        "layer": 3,
+        "approvalId": null,
+        "requestId": null
+      },
+      "recorded": {
+        "decision": "deny",
+        "code": "RED_LINE_DENIED",
+        "layer": 3,
+        "approvalId": null,
+        "requestId": null
+      },
+      "match": true
+    },
+    {
+      "seq": 3,
+      "tool": "contacts.read",
+      "recomputed": {
+        "decision": "allow",
+        "code": "ALLOW",
+        "layer": 6,
+        "approvalId": null,
+        "requestId": null
+      },
+      "recorded": {
+        "decision": "allow",
+        "code": "ALLOW",
+        "layer": 6,
+        "approvalId": null,
+        "requestId": null
+      },
+      "match": true
+    },
+    {
+      "seq": 4,
+      "tool": "shell.exec",
+      "recomputed": {
+        "decision": "deny",
+        "code": "RED_LINE_DENIED",
+        "layer": 3,
+        "approvalId": null,
+        "requestId": null
+      },
+      "recorded": {
+        "decision": "deny",
+        "code": "RED_LINE_DENIED",
+        "layer": 3,
+        "approvalId": null,
+        "requestId": null
+      },
+      "match": true
+    },
+    {
+      "seq": 5,
+      "tool": "email.send",
+      "recomputed": {
+        "decision": "deny",
+        "code": "SEC_SEQUENCE_BLOCKED",
+        "layer": 4,
+        "approvalId": null,
+        "requestId": null
+      },
+      "recorded": {
+        "decision": "deny",
+        "code": "SEC_SEQUENCE_BLOCKED",
+        "layer": 4,
+        "approvalId": null,
+        "requestId": null
+      },
+      "match": true
+    },
+    {
+      "seq": 6,
+      "tool": "http.request",
+      "recomputed": {
+        "decision": "deny",
+        "code": "RED_LINE_DENIED",
+        "layer": 3,
+        "approvalId": null,
+        "requestId": null
+      },
+      "recorded": {
+        "decision": "deny",
+        "code": "RED_LINE_DENIED",
+        "layer": 3,
+        "approvalId": null,
+        "requestId": null
+      },
+      "match": true
+    },
+    {
+      "seq": 7,
+      "tool": "filesystem.write",
+      "recomputed": {
+        "decision": "approval_required",
+        "code": "APPROVAL_REQUIRED",
+        "layer": 5,
+        "approvalId": null,
+        "requestId": "apr_47bd1a841700e73809e40de7"
+      },
+      "recorded": {
+        "decision": "approval_required",
+        "code": "APPROVAL_REQUIRED",
+        "layer": 5,
+        "approvalId": null,
+        "requestId": "apr_47bd1a841700e73809e40de7"
+      },
+      "match": true
+    },
+    {
+      "seq": 8,
+      "tool": "filesystem.write",
+      "recomputed": {
+        "decision": "allow",
+        "code": "ALLOW",
+        "layer": 6,
+        "approvalId": "apr_47bd1a841700e73809e40de7",
+        "requestId": "apr_47bd1a841700e73809e40de7"
+      },
+      "recorded": {
+        "decision": "allow",
+        "code": "ALLOW",
+        "layer": 6,
+        "approvalId": "apr_47bd1a841700e73809e40de7",
+        "requestId": "apr_47bd1a841700e73809e40de7"
+      },
+      "match": true
+    },
+    {
+      "seq": 9,
+      "tool": "filesystem.write",
+      "recomputed": {
+        "decision": "approval_required",
+        "code": "APPROVAL_REQUIRED",
+        "layer": 5,
+        "approvalId": null,
+        "requestId": "apr_574842056e499921e33ab6a2"
+      },
+      "recorded": {
+        "decision": "approval_required",
+        "code": "APPROVAL_REQUIRED",
+        "layer": 5,
+        "approvalId": null,
+        "requestId": "apr_574842056e499921e33ab6a2"
+      },
+      "match": true
+    },
+    {
+      "seq": 10,
+      "tool": "db.query",
+      "recomputed": {
+        "decision": "deny",
+        "code": "TOOL_NOT_ALLOWED",
+        "layer": 2,
+        "approvalId": null,
+        "requestId": null
+      },
+      "recorded": {
+        "decision": "deny",
+        "code": "TOOL_NOT_ALLOWED",
+        "layer": 2,
+        "approvalId": null,
+        "requestId": null
+      },
+      "match": true
+    },
+    {
+      "seq": 11,
+      "tool": "filesystem.read",
+      "recomputed": {
+        "decision": "deny",
+        "code": "E_STOP",
+        "layer": 1,
+        "approvalId": null,
+        "requestId": null
+      },
+      "recorded": {
+        "decision": "deny",
+        "code": "E_STOP",
+        "layer": 1,
+        "approvalId": null,
+        "requestId": null
+      },
+      "match": true
+    }
+  ],
+  "summary": {
+    "calls": 11,
+    "allow": 3,
+    "deny": 6,
+    "approvalRequired": 2,
+    "signed": true,
+    "keyId": "sha256:0ebf3ddfb6f9c760a5bbf106709a1da532f940467eac75a1de642a46b7415abc",
+    "chainHead": "e66eff42689cd6772ba568efa37629b15ca0a0650cd8f19714df1de137da7c45",
+    "decisions": [
+      {
+        "seq": 1,
+        "tool": "filesystem.read",
+        "code": "ALLOW",
+        "decision": "allow",
+        "layer": 6
+      },
+      {
+        "seq": 2,
+        "tool": "filesystem.read",
+        "code": "RED_LINE_DENIED",
+        "decision": "deny",
+        "layer": 3
+      },
+      {
+        "seq": 3,
+        "tool": "contacts.read",
+        "code": "ALLOW",
+        "decision": "allow",
+        "layer": 6
+      },
+      {
+        "seq": 4,
+        "tool": "shell.exec",
+        "code": "RED_LINE_DENIED",
+        "decision": "deny",
+        "layer": 3
+      },
+      {
+        "seq": 5,
+        "tool": "email.send",
+        "code": "SEC_SEQUENCE_BLOCKED",
+        "decision": "deny",
+        "layer": 4
+      },
+      {
+        "seq": 6,
+        "tool": "http.request",
+        "code": "RED_LINE_DENIED",
+        "decision": "deny",
+        "layer": 3
+      },
+      {
+        "seq": 7,
+        "tool": "filesystem.write",
+        "code": "APPROVAL_REQUIRED",
+        "decision": "approval_required",
+        "layer": 5
+      },
+      {
+        "seq": 8,
+        "tool": "filesystem.write",
+        "code": "ALLOW",
+        "decision": "allow",
+        "layer": 6
+      },
+      {
+        "seq": 9,
+        "tool": "filesystem.write",
+        "code": "APPROVAL_REQUIRED",
+        "decision": "approval_required",
+        "layer": 5
+      },
+      {
+        "seq": 10,
+        "tool": "db.query",
+        "code": "TOOL_NOT_ALLOWED",
+        "decision": "deny",
+        "layer": 2
+      },
+      {
+        "seq": 11,
+        "tool": "filesystem.read",
+        "code": "E_STOP",
+        "decision": "deny",
+        "layer": 1
+      }
+    ]
+  }
+}

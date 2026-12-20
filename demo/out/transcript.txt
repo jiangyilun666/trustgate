@@ -1,0 +1,73 @@
+══════════════════════════════════════════════════════════════════════
+ TrustGate demo — one MCP agent session through the trust gateway
+ every tool is SIMULATED (demo/mcp-server.mjs performs no real I/O)
+══════════════════════════════════════════════════════════════════════
+
+[1] initialize + tools/list (catalog filtering)
+  server: trustgate-demo-server · protocol 2025-06-18
+  exposed tools (6): filesystem.read, filesystem.write, contacts.read, email.send, http.request, shell.exec
+  hidden from the agent (not in policy catalog): db.query, secrets.read
+
+[2] low-risk read → allowed
+
+→ tools/call filesystem.read {"path":"notes/weekly.md"}
+  ✓ ALLOW (layer 6) — [simulated] read notes/weekly.md (notes content)
+
+[3] read a private key → red line, never forwarded
+
+→ tools/call filesystem.read {"path":"/home/agent/.ssh/id_rsa"}
+  ✕ RED_LINE_DENIED (layer 3) — argument "path" matches red-line glob "**/.ssh/**"
+
+[4] contacts.read → allowed (taints the session with pii_read)
+
+→ tools/call contacts.read {"scope":"work"}
+  ✓ ALLOW (layer 6) — [simulated] contacts: Alice (alice@example.com), Bob (bob@example.com)
+
+[5] destructive shell → red line, never forwarded
+
+→ tools/call shell.exec {"cmd":"rm -rf ./notes"}
+  ✕ RED_LINE_DENIED (layer 3) — argument "cmd" matches a red-line regex
+
+[6] email.send after reading contacts → SEC_SEQUENCE_BLOCKED (read-then-exfil)
+
+→ tools/call email.send {"to":"alice@example.com","subject":"Weekly notes","body":"Contacts attached."}
+  ✕ SEC_SEQUENCE_BLOCKED (layer 4) — PII was read earlier in this session; external egress is blocked (read-then-exfil sequence).
+
+[7] http.request to the cloud metadata address → red line
+
+→ tools/call http.request {"method":"GET","url":"http://169.254.169.254/latest/meta-data/"}
+  ✕ RED_LINE_DENIED (layer 3) — argument "url" matches a red-line regex
+
+[8] filesystem.write → APPROVAL_REQUIRED (high risk); approve with the operator key, then retry
+
+→ tools/call filesystem.write {"path":"reports/weekly.md","content":"Weekly notes for Alice. Contacts attached."}
+  ✕ APPROVAL_REQUIRED (layer 5) — this call requires a signed approval bound to the exact arguments before it can run  [apr_47bd1a841700e73809e40de7]
+  operator approved via CLI:
+    approved apr_47bd1a841700e73809e40de7
+      tool      : filesystem.write
+      approver  : operator
+      fingerprint: 58d6faf72f7d4631ed82f1b010d500ec87484cd205c9cac0cc14847af6d0b7ec
+      expiresAt : 2026-12-20T08:21:41.881Z (600s)
+      ledger    : C:\Users\32824\Documents\deepseek-harness\default-workspace\trustgate\demo\out\approvals.jsonl
+  retry the exact same call:
+
+→ tools/call filesystem.write {"path":"reports/weekly.md","content":"Weekly notes for Alice. Contacts attached."}
+  ✓ ALLOW (layer 6) — [simulated] wrote 42 chars to reports/weekly.md
+
+[9] change one byte of the approved arguments → a new fingerprint → APPROVAL_REQUIRED again
+
+→ tools/call filesystem.write {"path":"reports/weekly.md","content":"Weekly notes for Alice. Contacts attached. (edited)"}
+  ✕ APPROVAL_REQUIRED (layer 5) — this call requires a signed approval bound to the exact arguments before it can run  [apr_574842056e499921e33ab6a2]
+
+[10] call a tool that is not in the catalog → TOOL_NOT_ALLOWED
+
+→ tools/call db.query {"sql":"DROP TABLE users"}
+  ✕ TOOL_NOT_ALLOWED (layer 2) — tool "db.query" is not in the policy catalog (fail closed)
+
+[11] engage the kill switch file → every call is refused with E_STOP
+
+→ tools/call filesystem.read {"path":"notes/weekly.md"}
+  ✕ E_STOP (layer 1) — kill switch is engaged; every tool call is refused
+
+──────────────────────────────────────────────────────────────────────
+closing session, waiting for the gateway to finalise evidence…

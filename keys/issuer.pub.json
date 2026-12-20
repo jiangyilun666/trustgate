@@ -1,0 +1,6 @@
+{
+  "type": "trustgate-ed25519-public",
+  "alg": "Ed25519",
+  "keyId": "sha256:0ebf3ddfb6f9c760a5bbf106709a1da532f940467eac75a1de642a46b7415abc",
+  "publicKey": "XKFg8cFMOQGJ_rNgCBwBL5s2Co5UHPD2OLzm0fWh2Vs"
+}

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TrustGate — the MCP trust plane · 每次工具调用，先被决定，再被执行</title>
+<meta name="description" content="TrustGate 是 MCP 的信任平面：一行配置接管所有工具调用——六层策略先决定、再执行；审批绑定参数指纹；每个决定留下可离线重放、独立验证的签名证据。零运行时依赖，Node / Python / 浏览器三端验证。" />
+<meta name="theme-color" content="#040506" />
+<link rel="canonical" href="https://aetherj.xin/trustgate/" />
+<meta property="og:title" content="TrustGate — the MCP trust plane" />
+<meta property="og:description" content="每次 MCP 工具调用，先被决定，再被执行；每个决定都留下可重放、可独立验证的证据。一行配置，不需要改 Agent 代码。" />
+<meta property="og:url" content="https://aetherj.xin/trustgate/" />
+<meta property="og:type" content="website" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23040506'/%3E%3Cpath d='M14 16h36v14c0 12-8 18-18 20-10-2-18-8-18-20z' fill='none' stroke='%239fe6ff' stroke-width='3'/%3E%3Cpath d='M22 32l7 7 13-15' fill='none' stroke='%238bffe0' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<a class="skip" href="#replay">跳到会话回放</a>
+
+<header class="top">
+  <a class="brand" href="#top"><i></i><span>TRUSTGATE</span><em>the MCP trust plane</em></a>
+  <nav class="nav">
+    <a href="#replay">会话回放</a>
+    <a href="#verify">验证器</a>
+    <a href="#layers">六层决定</a>
+    <a href="#wire">接进 Agent</a>
+    <a href="#limits">诚实边界</a>
+    <a href="article.html">长文</a>
+    <a class="gh" href="https://github.com/jiangyilun666/trustgate" target="_blank" rel="noopener">GitHub ↗</a>
+  </nav>
+</header>
+
+<main>
+  <!-- ======================= HERO ======================= -->
+  <section class="hero" id="top">
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <div class="kicker">TRUSTGATE · v0.1 · ZERO-DEPENDENCY · MCP-NATIVE</div>
+        <h1>每次 MCP 工具调用，<br />先被决定，再被执行。</h1>
+        <p class="h1sub">每个决定，都留下<span class="grad">可重放、可独立验证</span>的证据。</p>
+        <p class="vp">我让任何使用 MCP 的 Agent 平台，<b>不改一行 Agent 代码</b>，就让每一次工具调用先过一条信任关卡：策略先决定、审批绑定参数指纹、拦截绝不转发；并留下可离线重放、三端可验证的签名证据。</p>
+        <div class="hero-cta">
+          <a class="btn primary" href="#replay">看一次真实会话 ↓</a>
+          <a class="btn" href="#verify">在浏览器里验证 →</a>
+          <a class="btn ghost" href="https://github.com/jiangyilun666/trustgate" target="_blank" rel="noopener">GitHub ↗</a>
+        </div>
+        <div class="hero-meta">
+          <span><i class="dot ok"></i>零运行时依赖 · <b>Node ≥ 20</b></span>
+          <span><i class="dot ok"></i>一行 MCP 配置 · <b>任何客户端 / 任何语言的服务端</b></span>
+          <span><i class="dot ok"></i><b>Node · Python · 浏览器</b> 同一份规则、同一份证据</span>
+        </div>
+      </div>
+      <aside class="hero-card" aria-label="真实会话摘要">
+        <div class="hc-head"><span class="hc-dots"><i></i><i></i><i></i></span><span class="hc-title">session · demo/out/evidence.json</span><span class="hc-pill">VERIFIED</span></div>
+        <div class="hc-body">
+          <div class="hc-stat"><b id="hsCalls">11</b><span>calls</span></div>
+          <div class="hc-stat ok"><b id="hsAllow">3</b><span>allow</span></div>
+          <div class="hc-stat bad"><b id="hsDeny">6</b><span>deny</span></div>
+          <div class="hc-stat warn"><b id="hsAppr">2</b><span>approval_required</span></div>
+        </div>
+        <div class="hc-rows">
+          <div class="hc-row"><span>策略</span><code id="hsPolicy">trustgate/agent-default</code></div>
+          <div class="hc-row"><span>回放</span><code class="ok" id="hsReplay">11 / 11 decisions reproduced</code></div>
+          <div class="hc-row"><span>签发</span><code id="hsKey">Ed25519 · sha256:…</code></div>
+          <div class="hc-row"><span>链头</span><code id="hsHead">…</code></div>
+          <div class="hc-row"><span>审批</span><code id="hsApproval">operator · 1 approval used</code></div>
+        </div>
+        <div class="hc-foot"><span class="hc-verdict"><i></i>REPLAY VERIFIED</span><span class="hc-digest">真实 gateway 会话 · 全部工具为模拟</span></div>
+        <div class="hc-glow" aria-hidden="true"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ======================= WHAT IT IS ======================= -->
+  <section class="section" id="what">
+    <div class="wrap">
+      <div class="eyebrow"><span>01</span> THE TRUST PLANE · 它接在哪</div>
+      <h2>不是又一个库。是 Agent 与工具之间的那一层。</h2>
+      <p class="lead">MCP 正在变成 Agent 工具的 USB-C。TrustGate 就坐在 <b>MCP client</b> 与 <b>MCP server</b> 之间的 stdio 上：不改 Agent、不改框架、不改服务端——只把 MCP 配置里的 <code>command</code> 指向 <code>trustgate wrap</code>。</p>
+      <div class="flow">
+        <div class="flow-card">
+          <div class="fc-k">MCP CLIENT</div>
+          <b>Claude Desktop · Cursor · Cline · 任意 Agent</b>
+          <span>它只会说 MCP</span>
+          <span>不需要知道 TrustGate 存在</span>
+        </div>
+        <div class="flow-arrow" aria-hidden="true">⇄</div>
+        <div class="flow-card hi">
+          <div class="fc-k">TRUSTGATE · stdio JSON-RPC proxy</div>
+          <b>先决定，再转发</b>
+          <span><i>tools/list</i> → 过滤为策略目录</span>
+          <span><i>tools/call</i> → L1–L6 固定顺序</span>
+          <span>拒绝 / 待审批 → <b>绝不转发给服务端</b></span>
+          <span>每个决定 → 回执哈希链 + 审计 + 证据</span>
+        </div>
+        <div class="flow-arrow" aria-hidden="true">⇄</div>
+        <div class="flow-card">
+          <div class="fc-k">MCP SERVER</div>
+          <b>任何语言的 MCP 服务端</b>
+          <span>文件系统 · GitHub · 邮件 · 数据库…</span>
+          <span>只看到被放行的调用</span>
+          <span>无需改造</span>
+        </div>
+      </div>
+      <div class="three">
+        <div class="t-card"><i>1</i><b>决定</b><span>固定顺序 6 层，先到先停；未知工具默认拒绝。</span></div>
+        <div class="t-card"><i>2</i><span class="t-b">拦截</span><b>不转发</b><span>被拒绝 / 待审批的调用根本到不了服务端。</span></div>
+        <div class="t-card"><i>3</i><b>证明</b><span>签名证据包含策略快照、参数、审批、回执；任何人都能离线重放每一个决定。</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= REPLAY ======================= -->
+  <section class="section alt" id="replay">
+    <div class="wrap">
+      <div class="eyebrow"><span>02</span> LIVE SESSION · 真实会话回放</div>
+      <h2>11 次调用，6 个被拒，2 个等人批准，3 个放行。</h2>
+      <p class="lead">下面是一次<b>真实 gateway 会话</b>（<code>node bin/trustgate.mjs demo</code> 生成）：策略 <code>trustgate/agent-default</code>，服务端是演示用的合成 MCP server——<b>所有工具都是模拟的，不读盘、不联网、不执行 shell</b>。证据、签名与回执在仓库里，可用 CLI / Python / 本页浏览器验证。</p>
+
+      <div class="replay-bar">
+        <div class="seg" role="group" aria-label="筛选">
+          <button class="seg-btn active" id="fAll" type="button">全部 11</button>
+          <button class="seg-btn" id="fDeny" type="button">只看被拦下的</button>
+        </div>
+        <div class="replay-meta">evidence <code>demo/out/evidence.json</code> · policy digest <code id="rpDigest">…</code></div>
+      </div>
+      <div class="replay" id="replayList" role="list"></div>
+      <div class="replay-note">
+        <b>看什么：</b>第 2、4、6 条被红线拦下（路径 <code>~/.ssh</code>、<code>rm -rf</code>、云元数据地址）；第 5 条是"先读联系人、再发邮件"的跨调用序列拦截；第 7 条写入等待审批，<b>批准的是精确参数</b>；第 9 条只改了一个字节，就变成新指纹、需要重新审批；第 11 条急停开关一落，连只读都拒绝。
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= VERIFY ======================= -->
+  <section class="section" id="verify">
+    <div class="wrap">
+      <div class="eyebrow"><span>03</span> VERIFY IN YOUR BROWSER · 动手改一下</div>
+      <h2>不是"相信我"。是自己重放一遍。</h2>
+      <p class="lead">这个验证器就是仓库里的 <code>src/verify.mjs</code>（同一份代码也跑在 Node CLI 里；<code>verifiers/verify.py</code> 是独立的 Python 实现）。它检查：策略快照摘要、Ed25519 签名、回执哈希链、参数指纹、审批记录、以及<b>把 11 个决定从策略与调用重新算一遍</b>。试试下面任意一种篡改——两种独立验证器都会拒绝。</p>
+      <div class="verify-grid">
+        <div class="vpanel left">
+          <div class="p-head"><span class="p-k">TAMPER · 篡改证据</span><span class="p-src">live, in your browser</span></div>
+          <div class="tamper-list" id="tamperList"></div>
+          <button class="mini-btn wide" id="resetEvidence" type="button">↺ 恢复原始证据</button>
+          <div class="pinned">固定公钥 <code id="pinnedKey">…</code></div>
+        </div>
+        <div class="vpanel right">
+          <div class="p-head"><span class="p-k">VERIFIER · 验证结果</span><span class="p-src" id="verifyBadge">—</span></div>
+          <div class="checks" id="verifyChecks"></div>
+          <div class="errors" id="verifyErrors"></div>
+          <div class="verify-foot">同一份规则：<code>src/verify.mjs</code>（Node / 浏览器）· <code>verifiers/verify.py</code>（Python，独立实现）· 离线 · 零依赖</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= LAYERS ======================= -->
+  <section class="section alt" id="layers">
+    <div class="wrap">
+      <div class="eyebrow"><span>04</span> FIXED ORDER · 六层决定</div>
+      <h2>先到先停。未知一律拒绝。</h2>
+      <p class="lead">每次 <code>tools/call</code> 只走一条固定路径，任何一层命中就结束；被拒绝的调用<b>不会被转发</b>。回执里记录命中层级与原因。</p>
+      <div class="layers">
+        <div class="layer l1"><div class="l-n">L1</div><div><b>急停 e-stop</b><span><code>E_STOP</code> · 急停文件存在 → 所有调用拒绝（含只读）</span></div></div>
+        <div class="layer l2"><div class="l-n">L2</div><div><b>目录 allowlist</b><span><code>TOOL_NOT_ALLOWED</code> · 不在策略目录的工具一律拒绝；<code>tools/list</code> 也会隐藏它们</span></div></div>
+        <div class="layer l3"><div class="l-n">L3</div><div><b>参数红线</b><span><code>RED_LINE_DENIED</code> · 路径 glob（<code>~/.ssh</code>、<code>/etc</code>、<code>.env</code>）、命令正则（<code>rm -rf</code>、<code>curl|sh</code>）、URL 正则（云元数据、明文 http）</span></div></div>
+        <div class="layer l4"><div class="l-n">L4</div><div><b>跨调用污点 / 序列</b><span><code>SEC_SEQUENCE_BLOCKED</code> · 会话里读过 PII / 密钥，之后的 egress 工具被拦（读后外泄）</span></div></div>
+        <div class="layer l5"><div class="l-n">L5</div><div><b>人工审批</b><span><code>APPROVAL_REQUIRED</code> · 高风险/不可逆工具需要签名审批，绑定 <code>sha256(tool + 指纹 + 策略摘要)</code> 与有效期；无效 / 过期 / 未知审批人 → 拒绝</span></div></div>
+        <div class="layer l6"><div class="l-n">L6</div><div><b>放行</b><span><code>ALLOW</code> · 只有走到这里，原始请求才会被转发给 MCP 服务端</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= WIRE ======================= -->
+  <section class="section" id="wire">
+    <div class="wrap">
+      <div class="eyebrow"><span>05</span> WIRE IT IN · 接进你的 Agent（一行）</div>
+      <h2>不改 Agent，不改服务端。改一行配置。</h2>
+      <div class="wire-grid">
+        <div class="panel">
+          <div class="p-head"><span class="p-k">YOUR MCP CLIENT CONFIG</span><button class="mini-btn" type="button" data-copy="#cfgSnippet">复制</button></div>
+<pre id="cfgSnippet">{
+  "mcpServers": {
+    "filesystem": {
+      "command": "node",
+      "args": [
+        "/path/to/trustgate/bin/trustgate.mjs", "wrap",
+        "--policy", "/path/to/trustgate/policies/agent-default.json",
+        "--audit", "./trustgate-audit.jsonl",
+        "--evidence", "./trustgate-evidence.json",
+        "--approvals", "./trustgate-approvals.jsonl",
+        "--pending", "./trustgate-pending.jsonl",
+        "--key", "/path/to/keys/issuer.key.json",
+        "--", "npx", "-y", "@modelcontextprotocol/server-filesystem", "/allowed"
+      ]
+    }
+  }
+}</pre>
+          <p class="wire-note">适用于任何"启动一个 stdio MCP server"的客户端：Claude Desktop、Cursor、Cline、Windsurf、OpenAI Agents SDK / LangChain 的 MCP 适配器等。服务端可以是任何语言、任何实现。删掉 <code>--key</code> 则生成未签名证据（仍可重放验证）。</p>
+        </div>
+        <div class="panel">
+          <div class="p-head"><span class="p-k">60-SECOND QUICKSTART</span><button class="mini-btn" type="button" data-copy="#quickCmd">复制</button></div>
+<pre id="quickCmd">git clone https://github.com/jiangyilun666/trustgate.git
+cd trustgate
+
+node bin/trustgate.mjs demo        # 跑一次真实会话，生成证据
+node bin/trustgate.mjs verify --evidence demo/out/evidence.json \
+  --public-key keys/issuer.pub.json   # Node 验证
+python verifiers/verify.py --evidence demo/out/evidence.json \
+  --public-key keys/issuer.pub.json   # 独立 Python 验证
+node demo/tamper.mjs              # 7 种篡改，两种验证器全部拒绝
+
+# 人工审批一次待批调用
+node bin/trustgate.mjs pending --pending demo/out/pending.jsonl
+node bin/trustgate.mjs approve --pending demo/out/pending.jsonl \
+  --approvals demo/out/approvals.jsonl --request apr_… \
+  --approver operator --key keys/operator.key.json
+
+# 生成你自己的密钥
+node bin/trustgate.mjs keygen --out keys/my-issuer</pre>
+          <p class="wire-note">要求 Node ≥ 20（用到 WebCrypto Ed25519）与零 npm 依赖；Python 验证器只用标准库。默认一次 gateway 进程 = 一个会话，证据/审计按会话写入。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= LIMITS ======================= -->
+  <section class="section alt" id="limits">
+    <div class="wrap">
+      <div class="eyebrow"><span>06</span> HONEST BOUNDARIES · 它不证明什么</div>
+      <h2>它给的是可重放的证据，不是"安全"的证明。</h2>
+      <div class="limits-grid">
+        <div class="limit"><h3>不是沙箱</h3><p>TrustGate 不隔离进程、不降权、不拦系统调用。被放行的服务端仍以你的用户权限运行；真正的隔离要用容器 / VM / OS 级沙箱。</p></div>
+        <div class="limit"><h3>只管经过它的流量</h3><p>它就是那条 stdio 通道。Agent 若绕过 TrustGate 直连服务端，就不受约束。要让它成为关卡：配置里只保留这一个入口。</p></div>
+        <div class="limit"><h3>重放 ≠ 形式化证明</h3><p>"可重放"是验证器用同一份策略快照、调用与审批，把每个决定重新算一遍并逐条比对；它不能证明策略本身"正确"，也不防验证器 / 引擎代码本身的 bug。</p></div>
+        <div class="limit"><h3>证据里有完整参数</h3><p>为了能独立重放，evidence 保存原始 arguments（审计日志是脱敏的）。请按敏感数据对待证据文件；脱敏模式尚未实现（如实声明）。</p></div>
+        <div class="limit"><h3>密钥是信任根</h3><p>签发密钥或审批密钥被窃取，对方就能伪造证据 / 审批。仓库里的 key 是 <b>demo 密钥</b>；生产请放 HSM / KMS。Ed25519 用 WebCrypto 实现，非参考级纯 Python。</p></div>
+        <div class="limit"><h3>不检测语义攻击</h3><p>不检测工具描述里的提示词注入、不判断业务逻辑后门、不做内容审核。这是"调用前 / 调用时的策略决定"层；上架前的静态工具审计见 <a href="https://github.com/jiangyilun666/mcp-tool-poisoning-audit" target="_blank" rel="noopener">mcp-tool-poisoning-audit</a>。</p></div>
+        <div class="limit"><h3>仅 stdio，v0.1</h3><p>当前只包装 stdio MCP 服务端；Streamable HTTP / SSE 传输、多租户、持久化会话、实时管理界面都在路线图上，尚未实现。</p></div>
+        <div class="limit"><h3>未经第三方审计</h3><p>v0.1 是参考实现，没有第三方安全审计，不是标准、不是认证。数字与输出都在仓库里可复跑；已知边界写进了 SPEC 与 THREAT-MODEL。</p></div>
+      </div>
+      <div class="honest-callout"><b>一句话：</b>TrustGate 把"这次调用能不能做"变成一条有层级、有原因、可重放的决定，并让拒绝真的不发生、让证据真的可被外人重算——它不替你保证策略写得对，也不替你隔离进程。</div>
+    </div>
+  </section>
+
+  <!-- ======================= STACK ======================= -->
+  <section class="section" id="stack">
+    <div class="wrap">
+      <div class="eyebrow"><span>07</span> ONE CHAIN · 与 ATS / OMNI 的关系</div>
+      <h2>上架前审计 → 运行时关卡 → 事后证据链。</h2>
+      <div class="stack">
+        <a class="stack-card" href="https://aetherj.xin/mcp-tool-poisoning-audit/" target="_blank" rel="noopener">
+          <div class="sc-k">BEFORE · 上架 / 安装前</div><b>agent-supply</b><span>静态 AST + 污点：声明 vs 代码、MCP 描述符策略、可验签 Supply Attestation。在线 Demo：MCP 工具投毒检测。</span><em>→ mcp-tool-poisoning-audit</em>
+        </a>
+        <a class="stack-card hi" href="https://github.com/jiangyilun666/trustgate" target="_blank" rel="noopener">
+          <div class="sc-k">DURING · 每次工具调用</div><b>TrustGate</b><span>MCP 信任平面：六层决定、审批绑定参数指纹、拦截不转发、可重放证据。</span><em>→ 本仓库</em>
+        </a>
+        <a class="stack-card" href="https://github.com/jiangyilun666/omni-evidence-demo" target="_blank" rel="noopener">
+          <div class="sc-k">AFTER · 事后</div><b>omni-receipt · omni-evidence-demo</b><span>动作回执 / Evidence Pack v2：双签、guard 审计锚、2/3 见证、RFC 3161 时间戳与 6/6 篡改拒绝。</span><em>→ 证据链 demo</em>
+        </a>
+      </div>
+      <p class="stack-note">TrustGate 自己产出的是<b>它这一层</b>的决策证据（策略快照 + 调用 + 审批 + 回执哈希链 + Ed25519 签名）；它不假装自己是完整的 Evidence Pack v2。相邻项目（<code>agent-sandbox</code>、<code>omni-guard</code>、<code>omni-receipt</code>）解决进程内约束、运行时九层闸门与事后证据链，可组合使用。</p>
+    </div>
+  </section>
+
+  <!-- ======================= CTA ======================= -->
+  <section class="cta" id="cta">
+    <div class="wrap">
+      <div class="kicker">GATE EVERY CALL · PROVE EVERY DECISION</div>
+      <h2>把"信任"从一句承诺，变成一条可重放的决定。</h2>
+      <p>克隆仓库，60 秒跑完 demo、篡改一次证据、用 Python 再验一遍。把你的 MCP 服务端包进去，看看它拦住了什么、放行了什么、漏了什么。</p>
+      <div class="hero-cta center">
+        <a class="btn primary" href="https://github.com/jiangyilun666/trustgate" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
+        <a class="btn" href="article.html">技术长文：《为什么是"可重放的决策"》→</a>
+        <a class="btn ghost" href="https://github.com/jiangyilun666/trustgate/blob/main/SPEC.md" target="_blank" rel="noopener">SPEC.md ↗</a>
+      </div>
+      <div class="cta-sub">v0.1 参考实现 · 未经第三方审计 · 不是标准 · 数字与输出可复跑</div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div><b>TrustGate — the MCP trust plane</b><span>零运行时依赖 · stdio MCP gateway · 可重放证据 · MIT License</span></div>
+    <div class="foot-links">
+      <a href="https://github.com/jiangyilun666/trustgate" target="_blank" rel="noopener">仓库</a>
+      <a href="article.html">技术长文</a>
+      <a href="https://github.com/jiangyilun666/mcp-tool-poisoning-audit" target="_blank" rel="noopener">MCP 投毒检测 Demo</a>
+      <a href="https://aetherj.xin/" target="_blank" rel="noopener">aetherj.xin</a>
+    </div>
+    <div class="foot-credit">开发者 <b>Aether_J</b> · 抖音号 <b>78360838791</b> · GitHub <a href="https://github.com/jiangyilun666" target="_blank" rel="noopener">github.com/jiangyilun666</a></div>
+  </div>
+</footer>
+
+<script src="session.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

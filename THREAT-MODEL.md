@@ -1,0 +1,50 @@
+# TrustGate threat model (v0.1)
+
+This is a working threat model for a reference implementation. It is not a security audit.
+
+## Assets
+
+1. **Tool execution** — side effects of MCP tools (files, network, money, messages).
+2. **Policy integrity** — the rule set that decides what may run.
+3. **Approval integrity** — who approved which exact arguments, and whether an approval can be reused.
+4. **Evidence / audit integrity** — receipts, hash chain, evidence bundle, audit log, signatures.
+5. **Sensitive arguments** — the contents of tool calls (evidence contains them in v0.1).
+
+## Adversaries and mitigations
+
+| # | Adversary / attack | Mitigation in v0.1 | Residual risk |
+| --- | --- | --- | --- |
+| A1 | Malicious or poisoned MCP tool wants to exfiltrate / destroy | L2 catalog allowlist, L3 red lines on args (paths, commands, URLs), L4 read→egress sequence block, L5 approvals for high-risk tools. Denied / pending calls are **never forwarded**. | Policy gaps; response-side abuse (output not inspected); bypass via A6. |
+| A2 | Prompt-injected agent tries risky calls | Same as A1. Unknown tools fail closed (`TOOL_NOT_ALLOWED`). | A convincing allowed call (e.g. writing a benign-looking file) can still be dangerous; the policy is the boundary. |
+| A3 | TOCTOU: approve one thing, execute another | Approvals bind `sha256(tool + "\n" + paramsFingerprint + "\n" + policyDigest)`; one byte change → new fingerprint → new approval id; old approval cannot be reused. | If the policy / args serialization is ambiguous (e.g. semantically equal but byte-different JSON), results may differ from what a human expects. Review the exact arguments shown to the approver. |
+| A4 | Forged / replayed / expired approval | Approvals are Ed25519-signed by keys listed **inside the policy snapshot** (covered by `policyDigest`); expiry and `issuedAt > now` are enforced; only the last eligible record wins. | Compromised approver key. |
+| A5 | Tampered audit log or evidence | Audit: hash-chained + masked. Evidence: hash-chained receipts, policy snapshot digest, Ed25519 signature. Verifier recomputes everything (chain, fingerprints, approvals, decisions, counts). 7 tamper cases are rejected by both Node and Python verifiers in the demo. | Without a **pinned** public key, an attacker who replaces both evidence and key can produce a self-consistent bundle: verifier warns; always pin `--public-key`. Deleting a suffix of the log is not detectable without an external anchor of `chainHead` / signature. |
+| A6 | Agent bypasses TrustGate and talks to the server directly | Out of scope: the gateway can only police its own stdio channel. | Operator must make TrustGate the only route. There is no enforcement of that from inside the gateway. |
+| A7 | Compromised gateway process (same user) | Nothing inside TrustGate defends the host from code running with the same privileges. | Use OS-level isolation; the gateway is not a sandbox. |
+| A8 | Stolen issuer key | Evidence can be forged. | Key is a trust root. Demo keys in this repo are **not secrets** and must not be used in production; use HSM/KMS. |
+| A9 | Replay / substitution of an old evidence bundle | Signature + chain + timestamps allow detecting edits; a full old bundle can be replayed as "the latest". | Bind `chainHead` / session id to an external anchor or timestamp if freshness matters (not implemented in v0.1). |
+| A10 | Malicious server returns misleading results | Not addressed. TrustGate is a gate for outgoing calls; it does not validate responses or content. | Add output policy / DLP upstream. |
+| A11 | DoS / resource exhaustion via large arguments | No size limits in v0.1. | Body size caps, rate limits, quotas are roadmap. |
+| A12 | Privacy leak through evidence | `evidence.json` contains raw arguments; `audit.jsonl` is masked by key names. | Treat evidence as sensitive; masking by key name can miss unusual shapes; integrity-only mode not implemented. |
+| A13 | Policy tampering at rest | Policy is embedded in evidence and hashed; operators must protect the live policy file. | Policy hot-reload / signatures on policy files are roadmap. |
+
+## Non-goals (explicit)
+
+- Not a sandbox, VM, container, or OS-level enforcement mechanism.
+- Not a prompt-injection detector, content filter, or DLP for tool results.
+- Not a package / supply-chain scanner — use `agent-supply` before installation.
+- Not a formal proof system; replay is deterministic re-execution of the same evaluation algorithm.
+- Not multi-tenant; not a network service in v0.1 (stdio only).
+- Not audited, not certified, not a standard.
+
+## Trust roots & verification advice
+
+1. **Pin the issuer key** when verifying (`--public-key keys/issuer.pub.json`); never rely on the key embedded in
+   the bundle for trust decisions.
+2. Protect the issuer and approver private keys; demo keys in `keys/` are committed on purpose for the
+   reproducible demo and are not secrets.
+3. Treat `evidence.json` as sensitive; share only what is needed.
+4. Keep the policy file reviewed and version-controlled; the policy snapshot in evidence is only trustworthy if the
+   pinned issuer key signed it.
+5. Anchor `chainHead` or the whole bundle externally (ticket, git commit, transparency log) if you need to detect
+   suffix truncation of an unsigned/old bundle.

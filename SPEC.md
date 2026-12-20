@@ -1,0 +1,206 @@
+# TrustGate Protocol — v0.1 (draft specification)
+
+Status: **draft / reference implementation**, not a standard, not audited, may change before 1.0.
+This document is the normative companion to the code. Where code and spec differ, the code + tests are the
+current truth; please open an issue.
+
+## 1. Scope
+
+TrustGate sits between an MCP **client** and an MCP **server** on a stdio transport and:
+
+1. filters `tools/list` to the policy catalog;
+2. decides every `tools/call` before it is forwarded (fixed order, first hit wins);
+3. never forwards a call that is denied or waiting for approval;
+4. records a hash-chained receipt for every call and, with an issuer key, a signed evidence bundle;
+5. supports signed human approvals bound to the exact call arguments;
+6. provides a deterministic verifier that replays every decision from the evidence.
+
+Transport in v0.1: newline-delimited JSON-RPC 2.0 over stdin/stdout (**stdio only**). Streamable HTTP and SSE are
+out of scope. Other MCP surfaces (`resources/*`, `prompts/*`, `initialize`, notifications) are forwarded
+unmodified; only `tools/list` and `tools/call` are policed.
+
+## 2. Wire behaviour (gateway)
+
+`trustgate wrap --policy <file> [options] -- <server command...>`
+
+- For every client message with `method == "tools/list"`: forward; when the matching response arrives and
+  `policy.exposeOnlyListed !== false`, keep only `result.tools[]` whose `name` is a key of `policy.tools`.
+- For every client message with `method == "tools/call"`:
+  - `tool = params.name`, `args = params.arguments ?? {}`.
+  - compute `paramsFingerprint = sha256(canonical(args))` (see §3).
+  - evaluate §4 with the session state (taints, current kill switch, current approval ledger, `now`).
+  - record a receipt (§6) and an audit line (§7) and update the evidence snapshot.
+  - if decision is `allow`: forward the **original** request line to the server.
+  - otherwise: do **not** forward; reply to the client with a JSON-RPC error:
+    `{"jsonrpc":"2.0","id":<id>,"error":{"code":-32050,"message":"<CODE>","data":{"gateway":"trustgate","code":"<CODE>","decision":"...","layer":N,"reason":"...","tool":"...","paramsFingerprint":"...","policyDigest":"...","approvalId?":"apr_...","requestId?":"apr_...","hint?":"..."}}}`
+    (`approvalId` / `requestId` are present when the decision is `approval_required`).
+  - `approval_required` adds a request to the pending ledger (deduplicated by `approvalId`).
+- Other messages are forwarded verbatim in both directions. Malformed server lines are forwarded as-is.
+- Errors while evaluating a call are answered with JSON-RPC `-32051` `TRUSTGATE_ERROR` and never forwarded
+  (fail closed).
+- A gateway process is one session: `audit` and `evidence` files are overwritten at start; `approvals` and
+  `pending` ledgers persist (append-only).
+- Kill switch: the file named by `--kill-file` (or `policy.killSwitch.file`) is tested before every call (and
+  recorded per call as `killSwitch: true|false`).
+
+## 3. Canonical JSON v1
+
+`canonical(value)` (used for fingerprints, digests, signing payloads):
+
+- objects: keys sorted by UTF-16 code units; no whitespace; keys with `undefined` values omitted;
+- arrays: order preserved;
+- strings: JSON escaping, non-ASCII emitted as UTF-8 (no `\u` escaping of non-ASCII);
+- integers: plain decimal (`-0` → `0`); floats: ECMAScript `Number::toString` in JS. **Cross-language
+  verification is guaranteed for integers only**; the Python verifier rejects floats. Avoid floats in signed data.
+- `NaN`, `Infinity`, functions, symbols, bigints: error.
+
+Implementations: `src/canonical.mjs`, `verifiers/verify.py::canonical`.
+
+## 4. Evaluation (fixed order, first hit wins)
+
+Inputs: `policy`, `tool`, `args`, `paramsFingerprint`, `policyDigest`, session `taints` (set of strings), current
+`killSwitch` (boolean), eligible approvals, `now` (Unix seconds).
+
+| layer | condition | decision | code |
+| --- | --- | --- | --- |
+| L1 | `killSwitch === true` | deny | `E_STOP` |
+| L2 | `tool` not a key of `policy.tools` | deny | `TOOL_NOT_ALLOWED` |
+| L3 | any `tools[tool].deny[]` rule matches | deny | `RED_LINE_DENIED` |
+| L4 | any `policy.sequence[]` rule: `after ∩ taints ≠ ∅` and `denyTags ∩ tags(tool) ≠ ∅` | deny | rule `code` (default `SEC_SEQUENCE_BLOCKED`) |
+| L5 | tool requires approval and no eligible valid approval | `approval_required` | `APPROVAL_REQUIRED` |
+| L5 | eligible approval exists but fails verification | deny | `APPROVAL_INVALID` / `APPROVAL_EXPIRED` / `APPROVAL_UNKNOWN_APPROVER` / `APPR_PARAMS_CHANGED` |
+| L6 | otherwise | allow | `ALLOW` |
+
+**Deny rules** (`tools[tool].deny[]`): `{ "arg": "path", "glob"|"regex"|"equals": ... }` exactly one matcher.
+`arg` is a dotted path into `args` (arrays use numeric indices). The matched value is stringified (strings used
+as-is, other values canonicalized).
+
+- `glob`: path glob after lexical normalization: `\` → `/`, `.`/`..` folded, leading `~` preserved.
+  `**` matches any characters (incl. `/`), `**/` matches zero or more directories, `*` matches any characters
+  except `/`, `?` one character except `/`. Anchored at both ends.
+- `regex`: JavaScript RegExp syntax (searched anywhere). Rules should stay within the common subset shared with
+  Python `re` (used by the Python verifier).
+- `equals`: strict equality.
+
+**Approval requirement**: a tool requires approval if `approval === "required"`, or if `approval` is absent and
+`risk !== "low"` (omitted `risk` is treated as `"high"`, fail closed). `approval: "auto"` opts out explicitly.
+Default `risk` is `"high"`.
+
+**Taints**: after an `allow` decision, `taints ∪= tools[tool].tags`. Denied / approval-required calls never add
+taints. Taints live for the gateway session.
+
+### 4.1 Approvals
+
+- `approvalId = "apr_" + sha256(tool + "\n" + paramsFingerprint + "\n" + policyDigest)[:24]` (hex).
+- An approval record:
+
+```json
+{
+  "approvalId": "apr_…", "tool": "filesystem.write", "paramsFingerprint": "…",
+  "policyDigest": "…", "approver": "operator",
+  "issuedAt": "2026-12-20T08:11:44.133Z", "expiresAt": "2026-12-20T08:21:44.133Z",
+  "signature": "<base64url Ed25519 over canonical({approvalId,tool,paramsFingerprint,policyDigest,approver,issuedAt,expiresAt})>"
+}
+```
+
+- Trust: `policy.approvals.approvers[] = { name, publicKey }` — the approver list is part of the policy snapshot
+  and therefore covered by `policyDigest` and the evidence signature.
+- Eligibility at evaluation time `now`: the record's `issuedAt <= now` and `now <= expiresAt`; signature valid;
+  approver known; record fields equal the call's `tool` / `paramsFingerprint` / `policyDigest`.
+  Records issued after the call are invisible to it — this is what makes replay deterministic when the ledger
+  grows between calls.
+- Ledger is append-only JSONL; **the last eligible record** for an `approvalId` wins (re-approval after expiry).
+- The gateway re-reads the approvals ledger before every call.
+- CLI `approve` signs with the approver's private key and appends the record (no approval is ever auto-created).
+
+## 5. Fingerprints and digests
+
+- `paramsFingerprint = sha256(canonical(arguments))`
+- `policyDigest = sha256(canonical(policy.raw))`
+- `receipt.hash = sha256(canonical(receipt without "hash"))`; first receipt `prevHash = "0"*64`; `chainHead` =
+  last receipt hash.
+- `evidence.signature.value = Ed25519(canonical(evidence without "signature"))` using the issuer key; raw
+  32-byte public key is base64url in `signature.publicKey`; `keyId = "sha256:" + sha256(rawPublicKey)`.
+
+## 6. Evidence bundle — `trustgate.evidence/v1`
+
+```jsonc
+{
+  "format": "trustgate.evidence/v1",
+  "version": 1,
+  "issuer": "Aether_J (demo issuer)",
+  "sessionId": "<32 hex>",
+  "startedAt": "<ISO-8601>",
+  "policy": { "name": "trustgate/agent-default", "digest": "<64 hex>", "raw": { /* validated policy */ } },
+  "calls": [ { "seq": 1, "ts": "<ISO>", "tool": "…", "arguments": { }, "paramsFingerprint": "…", "killSwitch": false } ],
+  "receipts": [ {
+      "seq": 1, "ts": "…", "tool": "…", "paramsFingerprint": "…",
+      "decision": "allow|deny|approval_required", "code": "ALLOW", "layer": 6, "reason": "…",
+      "approvalId": null,          // set ONLY when an approval was actually used by an allow
+      "requestId": null,           // set when an approvalId was requested / required
+      "approver": null,            // set when an approval was used
+      "policyDigest": "…", "prevHash": "…", "hash": "…"
+  } ],
+  "approvalsUsed": [ /* full approval records that were used */ ],
+  "counts": { "calls": 11, "allow": 3, "deny": 6, "approvalRequired": 2 },
+  "chainHead": "<last receipt hash>",
+  "signature": { "alg": "Ed25519", "keyId": "sha256:…", "publicKey": "<b64url raw>", "value": "<b64url>", "signedAt": "<ISO>" }
+}
+```
+
+`counts.allow + counts.deny + counts.approvalRequired == counts.calls`; `approval_required` counts as neither
+allow nor deny.
+
+## 7. Audit log (masked)
+
+`--audit` is JSONL, one line per call, append-only, hash-chained independently of the evidence chain:
+
+```json
+{ "seq": 1, "ts": "…", "tool": "…", "arguments": { /* masked */ }, "paramsFingerprint": "…",
+  "decision": "…", "code": "…", "layer": 6, "reason": "…", "approvalId": null, "requestId": null,
+  "policyDigest": "…", "prevHash": "<audit chain>", "hash": "<sha256(canonical(entry without hash))>" }
+```
+
+Masking is key-based (`policy.audit.maskKeys` ∪ default: password, passwd, secret, token, apikey, api_key,
+authorization, cookie, set-cookie, credential(s), privatekey, private_key, access_token, refresh_token,
+session_token, x-api-key; case-insensitive substring match; value replaced by `"[REDACTED]"`).
+
+`demo/out/audit.jsonl` is masked; `demo/out/evidence.json` is not (it holds raw arguments for replay). Treat the
+evidence as sensitive. An integrity-only (redacted) evidence mode is not implemented in v0.1.
+
+## 8. Verification algorithm
+
+`verifyEvidence(bundle, { publicKey?, requireSignature = true })`:
+
+1. **format**: `format == "trustgate.evidence/v1"` and `version == 1`
+2. **policyDigest**: `sha256(canonical(bundle.policy.raw)) == bundle.policy.digest` (and policy shape basic checks)
+3. **signature** (node + browser; and the Python verifier): if present, `publicKey` = pinned key or
+   `signature.publicKey`. If a pinned key is given and differs → `E_KEY_MISMATCH`. Verify Ed25519 over
+   `canonical(bundle without signature)` → otherwise `E_SIGNATURE`. Absent signature → `E_UNSIGNED` unless
+   `requireSignature === false`.
+4. **chain**: each receipt `prevHash` equals previous hash (genesis `"0"*64`), `hash` recomputes;
+   `chainHead` equals last hash. Errors: `E_CHAIN`, `E_HASH`, `E_CHAIN_HEAD`.
+5. **fingerprints**: `sha256(canonical(call.arguments ?? {}))` equals call + receipt `paramsFingerprint`;
+   receipt `seq`/`tool`/`policyDigest` align with the call. Errors: `E_CANONICAL`, `E_FINGERPRINT`,
+   `E_CALL_RECEIPT`; length mismatch → `E_COUNT`.
+6. **approvals**: every `approvalsUsed[]` record verifies against the policy approver list at the time of the
+   receipt that used it; every receipt with a non-null `approvalId` has its record present. Errors: approval
+   codes, `E_APPROVAL_MISSING`.
+7. **replay**: starting from `taints = []`, for each call in order evaluate §4 with
+   `nowUnix = Date.parse(receipt.ts)/1000`, `approvals = approvalsUsed`, `killSwitch = call.killSwitch`,
+   and compare `decision`, `code`, `layer`, `approvalId`, `requestId`. Errors: `E_REPLAY`, `E_REPLAY_ERROR`.
+8. **counts**: `bundle.counts` equals the counts derived from receipts → else `E_COUNTS`.
+
+`ok = (errors.length === 0)`. The verifier never contacts the gateway and never executes audited tools.
+
+## 9. Known limitations (v0.1)
+
+- stdio only; one gateway process = one session (no persistence/resume).
+- `tools/list` filtering hides tools from the agent, but an agent that knows a tool name can still call it — the
+  L2 check denies it (and records the attempt).
+- Response content is **not** inspected (no DLP / no output filtering); only outgoing call arguments are policed.
+- No rate limiting, quotas, multi-tenant separation, or policy hot-reload (policy is read once at start).
+- Replay re-executes the same evaluation algorithm; it is not a formal proof and does not protect against bugs in
+  the algorithm, the verifier, WebCrypto, or the Node runtime.
+- Evidence contains raw arguments (see §7).
+- §5/§6/§7 formats may change before 1.0.
