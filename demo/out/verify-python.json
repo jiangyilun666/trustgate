@@ -229,7 +229,7 @@
     "approvalRequired": 2,
     "signed": true,
     "keyId": "sha256:0ebf3ddfb6f9c760a5bbf106709a1da532f940467eac75a1de642a46b7415abc",
-    "chainHead": "e66eff42689cd6772ba568efa37629b15ca0a0650cd8f19714df1de137da7c45",
+    "chainHead": "14de76f8026c1157483b2d1b1559d1697ff76d5b06a0c084f6cbe283d8f774db",
     "decisions": [
       {
         "seq": 1,

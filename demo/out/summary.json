@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-20T08:11:42.470Z",
+  "generatedAt": "2026-12-20T08:29:02.713Z",
   "engine": "trustgate",
   "version": "0.1.0",
   "policy": {
     "name": "trustgate/agent-default",
     "digest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8"
   },
-  "sessionId": "02926e3d22f5ed444c2fbd74ff057bb8",
+  "sessionId": "05058940b216567e960368d66d703844",
   "calls": 11,
   "counts": {
     "calls": 11,

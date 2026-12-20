@@ -148,7 +148,7 @@ __CONTENT__
 def main() -> int:
     body = md_to_html(SRC.read_text(encoding="utf-8"))
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(TEMPLATE.replace("__CONTENT__", body), encoding="utf-8")
+    OUT.write_text(TEMPLATE.replace("__CONTENT__", body), encoding="utf-8", newline="\n")
     print("wrote", OUT.relative_to(ROOT))
     return 0
 

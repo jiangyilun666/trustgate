@@ -156,7 +156,7 @@ async function cmdApprove(argv) {
   const record = await signApproval(privateJwk, req, { approver: opts.approver, ttlSeconds: ttl });
   appendJsonl(approvalsFile, record);
   if (opts.json) { process.stdout.write(JSON.stringify({ ok: true, approval: record }, null, 2) + '\n'); return 0; }
-  process.stdout.write(`approved ${record.approvalId}\n  tool      : ${record.tool}\n  approver  : ${record.approver}\n  fingerprint: ${record.paramsFingerprint}\n  expiresAt : ${record.expiresAt} (${ttl}s)\n  ledger    : ${approvalsFile}\n`);
+  process.stdout.write(`approved ${record.approvalId}\n  tool      : ${record.tool}\n  approver  : ${record.approver}\n  fingerprint: ${record.paramsFingerprint}\n  expiresAt : ${record.expiresAt} (${ttl}s)\n  ledger    : ${opts.approvals || DEFAULTS.approvals}\n`);
   return 0;
 }
 
