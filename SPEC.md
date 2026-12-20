@@ -110,6 +110,9 @@ taints. Taints live for the gateway session.
   Records issued after the call are invisible to it — this is what makes replay deterministic when the ledger
   grows between calls.
 - Ledger is append-only JSONL; **the last eligible record** for an `approvalId` wins (re-approval after expiry).
+- An approval is **reusable while valid**: once eligible, it authorizes any number of calls with the same
+  `(tool, args, policyDigest)` until `expiresAt`. It is **not single-use** in v0.1 (there is no consumed flag).
+  Use a short TTL and/or a dedicated approver key if you need tighter limits.
 - The gateway re-reads the approvals ledger before every call.
 - CLI `approve` signs with the approver's private key and appends the record (no approval is ever auto-created).
 
@@ -203,4 +206,6 @@ evidence as sensitive. An integrity-only (redacted) evidence mode is not impleme
 - Replay re-executes the same evaluation algorithm; it is not a formal proof and does not protect against bugs in
   the algorithm, the verifier, WebCrypto, or the Node runtime.
 - Evidence contains raw arguments (see §7).
+- Approvals are reusable for identical `(tool, args, policyDigest)` until they expire; no single-use consumption
+  marker exists in v0.1.
 - §5/§6/§7 formats may change before 1.0.

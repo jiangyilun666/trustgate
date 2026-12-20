@@ -2,7 +2,7 @@
 // clearly-marked envelope. Demo/test keys are not secrets — production keys belong in an HSM/KMS.
 import { mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { generateKeyPair, keyIdFor } from './crypto.mjs';
+import { generateKeyPair } from './crypto.mjs';
 
 export const PRIVATE_KEY_WARNING = 'PRIVATE KEY — demo/test key; never commit production keys. Prefer an HSM/KMS.';
 
@@ -32,5 +32,5 @@ export function loadPublicKey(file) {
   const data = JSON.parse(readFileSync(file, 'utf8'));
   const key = data && (data.publicKey || (data.jwk && data.jwk.x) || data.x);
   if (typeof key !== 'string' || !key) throw new Error(`${file}: not a TrustGate Ed25519 public key`);
-  return { publicKey: key, keyId: data.keyId || (keyIdFor && null) };
+  return { publicKey: key, keyId: data.keyId || null };
 }
