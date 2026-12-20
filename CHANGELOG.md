@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — real-client validation & real-tool policies
+
+- **Real MCP client validation** (`demo/real-filesystem/`): standard stdio MCP client → `trustgate wrap` → official
+  `@modelcontextprotocol/server-filesystem` (real disk I/O). Reproduced against 2.5.0 (18 tools) and 0.2.0
+  (9 tools). Real calls: `read_file(README.md)` allowed with real content; `read_file(.ssh/id_rsa)` and
+  `read_multiple_files([README.md, .ssh/id_rsa])` denied at L3 with gateway JSON-RPC `-32050` (not forwarded).
+  Node + independent Python verifiers: `VERIFIED — 3/3 decisions reproduced`. Artifacts committed under
+  `demo/real-filesystem/out/`; the `.ssh` key is a throw-away decoy and no local absolute path is recorded.
+- **Real-tool policy template**: `policies/filesystem-official.json` keyed by the official server's real tool names
+  (`read_file`, `write_file`, `read_multiple_files`, …; 0.2.0's 9 + 2.5.0's 18), with path red lines, array-argument
+  `regex` rules and approvals for write/delete tools.
+- **Docs**: README "第一个坑" callout + real-client section + working real-server config example; SPEC notes that
+  catalog keys are exact MCP tool names, array-argument matching, and per-version policy drift; THREAT-MODEL A14;
+  ARTICLE / LAUNCH / demo site updated; `test/policies.test.mjs` added (24 tests total).
+- No changes to the TrustGate runtime (`src/`, `bin/`).
+
 ## 0.1.0 — 2026-12-20 (first public draft)
 
 - **Gateway**: stdio MCP proxy (`trustgate wrap`) — `tools/list` filtering, `tools/call` decisions, denied/pending

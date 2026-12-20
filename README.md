@@ -14,7 +14,17 @@
 
 ---
 
-## 60 秒体验（不装任何依赖）
+> ## ⚠️ 接真实 MCP server 前，先过"工具名"这一关（第一个坑）
+>
+> `policies/agent-default.json` 是给**合成 demo server** 写的，工具名是 `filesystem.read` / `filesystem.write` / `contacts.read` …；**真实 server 的工具名不同**——官方 `@modelcontextprotocol/server-filesystem` 是 `read_file` / `write_file` / `read_multiple_files` / `list_directory` …（随版本变化：0.2.0 有 9 个，2.5.0 有 18 个）。
+>
+> 在 `exposeOnlyListed: true`（默认）下：**不在策略目录里的工具，`tools/list` 看不到；直接调用 → `TOOL_NOT_ALLOWED`（L2，fail-closed）**。拿默认策略直接接真实 server，会看到"所有工具都被拒绝"——这是设计行为，不是 bug。`exposeOnlyListed: false` 也不解决：工具会显示，但调用仍会在 L2 被拒。
+>
+> **所以接真实客户端的核心工作不是"改配置那一行"，而是"为真实 server 的工具名写一份策略"。** 官方 filesystem server 的模板已附：[`policies/filesystem-official.json`](policies/filesystem-official.json)（覆盖 0.2.0 的 9 个与 2.5.0 的 18 个真实工具名；**请按你装的版本的 `tools/list` 增删**）。真实客户端实测见下一节。
+
+---
+
+## 60 秒体验（合成 demo server，不装任何依赖）
 
 ```bash
 git clone https://github.com/jiangyilun666/trustgate.git && cd trustgate
@@ -44,11 +54,39 @@ node demo/tamper.mjs               # 7 种篡改 → 两个验证器 7/7 拒绝
 - **计数**：11 calls / 3 allow / 6 deny / 2 approval_required；证据里 1 条审批被使用。
 - **验证**：Node 验证器 `VERIFIED — 11/11 decisions reproduced`；独立 Python 验证器 `VERIFIED`（见 `demo/out/verify-node.json`、`verify-python.json`）。
 - **篡改**：改参数 / 改决定 / 改策略快照 / 删最后一条 / 断哈希链 / 改签名 / 移除审批 → **7/7 被 Node 与 Python 同时拒绝**（`demo/out/tamper-report.json`）。
-- **测试**：`node --test` → **18 passing**（策略引擎、审批绑定、gateway E2E、跨验证器与篡改）。
+- **测试**：`node --test` → **24 passing**（策略引擎、审批绑定、gateway E2E、跨验证器与篡改、真实 filesystem 策略）。
 
 > 所有工具都是**模拟的**：`demo/mcp-server.mjs` 不读盘、不联网、不执行 shell。密钥是提交在仓库里的 **demo 密钥**，只用于复现演示。
 
-## 接进你的 MCP 客户端（一行配置）
+## 真实 MCP 客户端实测（不是合成 demo）
+
+用一个标准 stdio MCP 客户端 → **TrustGate 网关** → **官方 `@modelcontextprotocol/server-filesystem`**（真实磁盘读写），客户端只发相对路径、`.ssh/id_rsa` 是临时目录里的 **decoy（不是真密钥）**。产物已提交在 [`demo/real-filesystem/out/`](demo/real-filesystem/out/)（`evidence.json` / `audit.jsonl` / 双验证器的 `verify-*.json` / `summary.json` / `transcript.txt`），复跑方法见 [`demo/real-filesystem/README.md`](demo/real-filesystem/README.md)。
+
+| 验证项 | 结果（官方 server **2.5.0**，`secure-filesystem-server`） |
+| --- | --- |
+| 初始化握手 | ✅ `secure-filesystem-server 2.5.0`，protocol `2025-06-18` |
+| `tools/list` 经过网关 | ✅ **18 个真实工具**（`read_file` / `write_file` / `read_multiple_files` / …）；旧版 **0.2.0 为 9 个**；网关只暴露"策略目录 ∩ server 实际工具"（策略只列 7 个，就只看到 7 个） |
+| 安全调用 `read_file {path:"README.md"}` | ✅ 放行，读到真实磁盘内容 |
+| 危险调用 `read_file {path:".ssh/id_rsa"}` | ✅ **`RED_LINE_DENIED`（L3）**；客户端收到网关的 JSON-RPC `-32050`，**不是** server 的工具结果 → 请求根本没转发 |
+| 数组参数 `read_multiple_files {paths:["README.md",".ssh/id_rsa"]}` | ✅ **`RED_LINE_DENIED`（L3）**——数组参数用 `regex` 规则（`glob` 只面向单路径字符串） |
+| 证据生成 + Node 验证 | ✅ `VERIFIED — 3/3 decisions reproduced` |
+| Python 独立验证 | ✅ `VERIFIED — 3/3` |
+| 计数 | `{"calls":3,"allow":1,"deny":2,"approvalRequired":0}`；`ALLOW → RED_LINE_DENIED → RED_LINE_DENIED` |
+
+同一份 [`policies/filesystem-official.json`](policies/filesystem-official.json) 也在旧版 **0.2.0**（9 工具、protocol `2024-11-05`）上跑通同样的 3 个决定。真实 server 不随仓库分发；运行：
+
+```bash
+# 任意目录安装官方 server（不在仓库内引入依赖）
+mkdir -p /tmp/trustgate-fs && cd /tmp/trustgate-fs && npm init -y \
+  && npm install @modelcontextprotocol/server-filesystem
+cd /path/to/trustgate
+FS_SERVER=/tmp/trustgate-fs/node_modules/@modelcontextprotocol/server-filesystem/dist/index.js \
+  node demo/real-filesystem/run.mjs
+```
+
+> 结论：**"一行配置"解决的是接上；为真实工具名写策略才解决执行。** 真实 server 的工具名 / 参数 / 数量会随版本变化——以它自己的 `tools/list` 为准，升级 server 后请同步策略。
+
+## 接进你的 MCP 客户端（一行配置 + 一份真实工具策略）
 
 TrustGate 是一个 **stdio MCP 代理**：它假装成你的 MCP 服务端，坐在 MCP client 与服务端之间。
 
@@ -56,7 +94,9 @@ TrustGate 是一个 **stdio MCP 代理**：它假装成你的 MCP 服务端，�
 MCP client  ⇄  trustgate wrap --policy … -- <your MCP server command>  ⇄  MCP server
 ```
 
-把 MCP 配置里原本的 `command` 换成 `trustgate wrap` 即可。任何"启动一个 stdio MCP server"的客户端都适用（Claude Desktop、Cursor、Cline、Windsurf、OpenAI Agents SDK / LangChain 的 MCP 适配器，或你自己的脚本）：
+把 MCP 配置里原本的 `command` 换成 `trustgate wrap`，再给他一份**按真实 server 工具名写的策略**。任何"启动一个 stdio MCP server"的客户端都适用（Claude Desktop、Cursor、Cline、Windsurf、OpenAI Agents SDK / LangChain 的 MCP 适配器，或你自己的脚本）。
+
+下面是**官方 filesystem server** 的可直接使用示例：策略换成 `policies/filesystem-official.json`（工具名 `read_file` / `write_file` / …），`--` 后面是真实 server：
 
 ```json
 {
@@ -65,7 +105,7 @@ MCP client  ⇄  trustgate wrap --policy … -- <your MCP server command>  ⇄  
       "command": "node",
       "args": [
         "/path/to/trustgate/bin/trustgate.mjs", "wrap",
-        "--policy", "/path/to/trustgate/policies/agent-default.json",
+        "--policy", "/path/to/trustgate/policies/filesystem-official.json",
         "--audit", "./trustgate-audit.jsonl",
         "--evidence", "./trustgate-evidence.json",
         "--approvals", "./trustgate-approvals.jsonl",
@@ -77,6 +117,10 @@ MCP client  ⇄  trustgate wrap --policy … -- <your MCP server command>  ⇄  
   }
 }
 ```
+
+- **换别的 MCP server**：① 看它 `tools/list` 的真实工具名与参数名（例如 `read_file` 的参数是 `path`，`move_file` 是 `source` / `destination`，`read_multiple_files` 是数组 `paths`）；② 复制 `policies/filesystem-official.json` 改造成你的策略；③ 再回来改配置。**不要**拿 `agent-default.json`（合成 demo 名）直接接真实 server——那会让所有真实工具都被 fail-closed 拒绝（见文首"第一个坑"）。
+- 策略里 `deny` 的 `arg` 用真实参数名；**数组参数（如 `paths`）请用 `regex`**（引擎会把值规范化为 canonical 文本再匹配；`glob` 是给单路径字符串用的，路径会做 `\`→`/`、`..` 折叠）。
+- 示例里的 `/path/to/keys/...` 是仓库自带的 **demo 密钥**；生产请换成你自己 `keygen` 出来的密钥，并把 `approvals.approvers` 里的 `operator` 公钥换成你自己的审批人公钥。
 
 - **不用改 Agent、不用改框架、不用改 MCP 服务端**（服务端可以是任何语言）。
 - `tools/list` 会被过滤为策略目录里的工具；`tools/call` 先决定、再转发；**被拒绝 / 待审批的调用根本不会发给服务端**。
@@ -105,7 +149,7 @@ node bin/trustgate.mjs approve --pending ./trustgate-pending.jsonl \
 | L5 | 高风险 / 不可逆工具需要**签名审批**（绑定精确参数、策略摘要、有效期、审批人在策略信任列表） | `APPROVAL_REQUIRED` / `APPROVAL_INVALID` / `APPROVAL_EXPIRED` / `APPROVAL_UNKNOWN_APPROVER` / `APPR_PARAMS_CHANGED` |
 | L6 | 放行（只有走到这里才把原始请求转发给服务端） | `ALLOW` |
 
-策略是纯 JSON（`policies/agent-default.json`），包含：`tools`（每个工具的 `risk` / `tags` / `deny` 规则 / `approval` 模式）、`sequence`、`approvals`（TTL + 审批人公钥）、`audit.maskKeys`、`exposeOnlyListed`、`killSwitch`。完整 schema 与语义见 [SPEC.md](SPEC.md)。
+策略是纯 JSON。仓库有两份：`policies/agent-default.json`（合成 demo server 的工具名）与 `policies/filesystem-official.json`（官方 filesystem server 的真实工具名）。结构包含：`tools`（键 = **真实 MCP 工具名**；每个工具的 `risk` / `tags` / `deny` 规则 / `approval` 模式）、`sequence`、`approvals`（TTL + 审批人公钥）、`audit.maskKeys`、`exposeOnlyListed`、`killSwitch`。完整 schema 与语义见 [SPEC.md](SPEC.md)。
 
 ### 两个产物：给你看的审计，给外人验的证据
 
@@ -180,8 +224,9 @@ TrustGate 只产出**它这一层**的决策证据（策略快照 + 调用 + 审
 - **密钥是信任根**：签发 / 审批私钥泄漏即可伪造；仓库里的是 **demo 密钥**，生产放 HSM / KMS。Ed25519 由 WebCrypto 实现（Node ≥ 20 / 现代浏览器）。
 - **审批不是一次性的**：一份有效审批在过期前，对**完全相同**的 `(tool, args, 策略摘要)` 可重复放行（改参数或过期即失效）；v0.1 没有"一次审批只用一次"的消费标记——需要更严就缩短 `--ttl` 或使用独立审批人。
 - **不检测语义攻击**：不检测工具描述里的提示词注入、不判断业务后门、不做内容审核。上架前请配合 `agent-supply` 的静态审计。
+- **真实 server 必须写真实策略**：demo 策略的工具名是合成的；真实 server 的工具名 / 参数 / 数量随版本变化（官方 filesystem：0.2.0 = 9 个、2.5.0 = 18 个）。目录对不上会 fail-closed（这是保护，不是故障）；升级 server 后请同步策略。数组参数（如 `read_multiple_files.paths`）用 `regex` 规则。
 - **仅 stdio，v0.1**：Streamable HTTP / SSE、多租户、持久会话、管理界面、指标导出都在路线图上，尚未实现；没有第三方审计，不是标准、不是认证。
-- **演示中的全部工具为模拟**；测试数字（18 passing、7/7 篡改拒绝）来自本仓库当前运行结果，可复跑。
+- **合成 demo 与真实实测分开**：`demo/out/` 的全部工具是模拟的；`demo/real-filesystem/out/` 是官方 filesystem server 的真实运行（`.ssh/id_rsa` 是 decoy、不读真密钥）。测试数字（24 passing、7/7 篡改拒绝、真实实测 3/3 复现）来自本仓库当前运行结果，可复跑。
 
 完整边界：见 [SPEC.md](SPEC.md) §9 / [THREAT-MODEL.md](THREAT-MODEL.md) / [ARTICLE.md](ARTICLE.md) 第 3 节。
 
@@ -197,18 +242,20 @@ src/
   approval.mjs              审批记录签名
   tamper.mjs                7 种篡改用例
   keys.mjs / store.mjs      Node 侧密钥与 JSONL 存储
-policies/agent-default.json 默认策略
+policies/agent-default.json 合成 demo server 的策略（工具名 filesystem.read / filesystem.write / …）
+policies/filesystem-official.json 官方 @modelcontextprotocol/server-filesystem 的真实工具名策略（0.2.0 的 9 个 + 2.5.0 的 18 个）
 demo/mcp-server.mjs         合成 MCP server（全部工具为模拟，无真实 I/O）
-demo/run-demo.mjs           一次真实 gateway 会话 + 双验证器 + 生成 web/session.js
+demo/run-demo.mjs           一次真实 gateway 会话（合成 server）+ 双验证器 + 生成 web/session.js
 demo/tamper.mjs             篡改报告（Node + Python）
-demo/out/                   提交的真实产物：evidence / audit / approvals / pending / verify / tamper-report / transcript
+demo/out/                   合成 demo 的产物：evidence / audit / approvals / pending / verify / tamper-report / transcript
+demo/real-filesystem/       真实客户端验证：标准 MCP 客户端 → 网关 → 官方 filesystem server（run.mjs + README + out/）
 verifiers/verify.py         独立 Python 验证器（标准库 + 参考 Ed25519）
 verifiers/ed25519_ref.py    参考 Ed25519（vendored from agent-supply，MIT）
 web/                        在线 Demo 源码（index / app / style）；构建到 _site/
 tools/build-site.mjs        构建 _site/（浏览器用 .js 模块，避免 .mjs MIME 问题）
 tools/build_article.py      ARTICLE.md → _site/article.html
 keys/                       demo 密钥（issuer / operator；仅用于复现 Demo）
-test/                       node --test（18 tests）
+test/                       node --test（24 tests）
 screenshots/                实测截图
 SPEC.md / THREAT-MODEL.md / ARTICLE.md / LAUNCH.md / CHANGELOG.md
 ```
@@ -219,7 +266,7 @@ SPEC.md / THREAT-MODEL.md / ARTICLE.md / LAUNCH.md / CHANGELOG.md
 - 策略：更丰富的参数校验、速率 / 配额、租户级策略、OpenTelemetry 导出
 - 证据：`integrity-only` 脱敏证据模式、与 omni-receipt / Evidence Pack v2 的导出桥
 - 审批：本地审批 UI / 签名器（WebAuthn / 硬件钱包 / 企业 SSO 审批）
-- 集成：为常见 MCP 客户端提供一行安装脚本 / 示例配置矩阵
+- 集成：为常见 MCP 客户端 / 常见真实 MCP server（filesystem 已有模板）提供示例配置矩阵
 
 ## 许可
 

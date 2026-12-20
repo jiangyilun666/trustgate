@@ -27,6 +27,7 @@ This is a working threat model for a reference implementation. It is not a secur
 | A11 | DoS / resource exhaustion via large arguments | No size limits in v0.1. | Body size caps, rate limits, quotas are roadmap. |
 | A12 | Privacy leak through evidence | `evidence.json` contains raw arguments; `audit.jsonl` is masked by key names. | Treat evidence as sensitive; masking by key name can miss unusual shapes; integrity-only mode not implemented. |
 | A13 | Policy tampering at rest | Policy is embedded in evidence and hashed; operators must protect the live policy file. | Policy hot-reload / signatures on policy files are roadmap. |
+| A14 | Policy drift: real server tool names / arguments / versions change; operator wraps a real server with a policy written for different tool names (e.g. the synthetic demo policy) | Catalog keys are exact MCP tool names; unlisted tools are hidden by `tools/list` (`exposeOnlyListed !== false`) and calls fail closed with `TOOL_NOT_ALLOWED`; `exposeOnlyListed: false` does not relax L2. Template for the official filesystem server + real-client validation in `demo/real-filesystem/`. | Operator must write/review the policy from the server's `tools/list` and update it on upgrades. A new server tool stays unavailable until listed (availability, not bypass). Array arguments (e.g. `read_multiple_files.paths`) need their own `regex` rule; a rule on `path` does not cover `paths`/`source`/`destination`. |
 
 ## Non-goals (explicit)
 

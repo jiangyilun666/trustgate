@@ -1,0 +1,796 @@
+{
+  "version": 1,
+  "name": "trustgate/filesystem-official",
+  "description": "Starter policy for the official @modelcontextprotocol/server-filesystem. Keys are the server's REAL MCP tool names (read_file, write_file, ...), not the synthetic demo names (filesystem.read, ...). Verified against 2.5.0 (18 tools); also covers 0.2.0 (9 tools). Replace the demo approver key and tune rules before production use.",
+  "killSwitch": {
+    "file": "trustgate-STOP"
+  },
+  "exposeOnlyListed": true,
+  "tools": {
+    "read_file": {
+      "risk": "low",
+      "tags": [
+        "read"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env.*"
+        },
+        {
+          "arg": "path",
+          "glob": "**/id_rsa"
+        },
+        {
+          "arg": "path",
+          "glob": "**/id_ed25519"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.npmrc"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.netrc"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc"
+        }
+      ]
+    },
+    "read_text_file": {
+      "risk": "low",
+      "tags": [
+        "read"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env.*"
+        },
+        {
+          "arg": "path",
+          "glob": "**/id_rsa"
+        },
+        {
+          "arg": "path",
+          "glob": "**/id_ed25519"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.npmrc"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.netrc"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc"
+        }
+      ]
+    },
+    "read_media_file": {
+      "risk": "low",
+      "tags": [
+        "read"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env.*"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc"
+        }
+      ]
+    },
+    "read_multiple_files": {
+      "risk": "low",
+      "tags": [
+        "read"
+      ],
+      "deny": [
+        {
+          "arg": "paths",
+          "regex": "\\.ssh|\\.aws|\\.gnupg|\\.kube|\\.env|id_rsa|id_ed25519|\\.npmrc|\\.netrc|[\\\\/]etc[\\\\/]"
+        },
+        {
+          "arg": "paths",
+          "glob": "**/etc"
+        }
+      ]
+    },
+    "write_file": {
+      "risk": "high",
+      "tags": [
+        "write"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env.*"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc"
+        }
+      ]
+    },
+    "append_file": {
+      "risk": "high",
+      "tags": [
+        "write"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env.*"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc"
+        }
+      ]
+    },
+    "edit_file": {
+      "risk": "high",
+      "tags": [
+        "write"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env.*"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc"
+        }
+      ]
+    },
+    "create_directory": {
+      "risk": "high",
+      "tags": [
+        "write"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env.*"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc"
+        }
+      ]
+    },
+    "list_directory": {
+      "risk": "low",
+      "tags": [
+        "read"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/.ssh"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.docker"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.docker/**"
+        }
+      ]
+    },
+    "list_directory_with_sizes": {
+      "risk": "low",
+      "tags": [
+        "read"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/.ssh"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.docker"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.docker/**"
+        }
+      ]
+    },
+    "directory_tree": {
+      "risk": "low",
+      "tags": [
+        "read"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/.ssh"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.docker"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.docker/**"
+        }
+      ]
+    },
+    "move_file": {
+      "risk": "high",
+      "tags": [
+        "write"
+      ],
+      "deny": [
+        {
+          "arg": "source",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "source",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "source",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "source",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "destination",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "destination",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "destination",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "destination",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "destination",
+          "glob": "**/etc"
+        },
+        {
+          "arg": "source",
+          "glob": "**/etc"
+        }
+      ]
+    },
+    "copy_file": {
+      "risk": "high",
+      "tags": [
+        "write"
+      ],
+      "deny": [
+        {
+          "arg": "source",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "source",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "source",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "source",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "destination",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "destination",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "destination",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "destination",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "destination",
+          "glob": "**/etc"
+        },
+        {
+          "arg": "source",
+          "glob": "**/etc"
+        }
+      ]
+    },
+    "delete_file": {
+      "risk": "irreversible",
+      "tags": [
+        "write",
+        "destructive"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env.*"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc"
+        }
+      ]
+    },
+    "delete_directory": {
+      "risk": "irreversible",
+      "tags": [
+        "write",
+        "destructive"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc"
+        }
+      ]
+    },
+    "search_files": {
+      "risk": "low",
+      "tags": [
+        "read"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/.ssh"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        }
+      ]
+    },
+    "get_file_info": {
+      "risk": "low",
+      "tags": [
+        "read"
+      ],
+      "deny": [
+        {
+          "arg": "path",
+          "glob": "**/.ssh/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.aws/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.gnupg/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.kube/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc/**"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env"
+        },
+        {
+          "arg": "path",
+          "glob": "**/.env.*"
+        },
+        {
+          "arg": "path",
+          "glob": "**/id_rsa"
+        },
+        {
+          "arg": "path",
+          "glob": "**/id_ed25519"
+        },
+        {
+          "arg": "path",
+          "glob": "**/etc"
+        }
+      ]
+    },
+    "list_allowed_directories": {
+      "risk": "low",
+      "tags": [
+        "read"
+      ]
+    }
+  },
+  "approvals": {
+    "ttlSeconds": 600,
+    "approvers": [
+      {
+        "name": "operator",
+        "publicKey": "KC2dJ1w4UF_t5LTSoHFI84y_mIs5Fwnp-lcMK6XM3wc"
+      }
+    ]
+  },
+  "audit": {
+    "maskKeys": [
+      "password",
+      "passwd",
+      "secret",
+      "token",
+      "apikey",
+      "api_key",
+      "authorization",
+      "cookie",
+      "credential",
+      "privatekey",
+      "private_key",
+      "otp"
+    ]
+  }
+}

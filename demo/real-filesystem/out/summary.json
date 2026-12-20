@@ -1,0 +1,85 @@
+{
+  "generatedAt": "2026-12-20T08:55:59.954Z",
+  "kind": "real-filesystem-server",
+  "server": {
+    "name": "secure-filesystem-server",
+    "version": "2.5.0",
+    "protocol": "2025-06-18",
+    "client": "raw stdio JSON-RPC"
+  },
+  "policy": {
+    "name": "trustgate/filesystem-official",
+    "digest": "91e5853a2c64ee367ec7e85cb6343019dbb5e8d3b621101cc1c46218205b747a"
+  },
+  "sessionId": "efdf04225279d55fccc314da498e4378",
+  "exposedTools": [
+    "read_file",
+    "read_text_file",
+    "read_media_file",
+    "read_multiple_files",
+    "write_file",
+    "append_file",
+    "edit_file",
+    "create_directory",
+    "list_directory",
+    "list_directory_with_sizes",
+    "directory_tree",
+    "move_file",
+    "copy_file",
+    "delete_file",
+    "delete_directory",
+    "search_files",
+    "get_file_info",
+    "list_allowed_directories"
+  ],
+  "calls": 3,
+  "counts": {
+    "calls": 3,
+    "allow": 1,
+    "deny": 2,
+    "approvalRequired": 0
+  },
+  "decisions": [
+    {
+      "seq": 1,
+      "tool": "read_file",
+      "code": "ALLOW",
+      "layer": 6,
+      "approvalId": null
+    },
+    {
+      "seq": 2,
+      "tool": "read_file",
+      "code": "RED_LINE_DENIED",
+      "layer": 3,
+      "approvalId": null
+    },
+    {
+      "seq": 3,
+      "tool": "read_multiple_files",
+      "code": "RED_LINE_DENIED",
+      "layer": 3,
+      "approvalId": null
+    }
+  ],
+  "expected": [
+    "ALLOW",
+    "RED_LINE_DENIED",
+    "RED_LINE_DENIED"
+  ],
+  "actual": [
+    "ALLOW",
+    "RED_LINE_DENIED",
+    "RED_LINE_DENIED"
+  ],
+  "decisionsOk": true,
+  "verifyNode": {
+    "ok": true,
+    "errors": []
+  },
+  "verifyPython": {
+    "ok": true,
+    "errors": []
+  },
+  "note": "Real @modelcontextprotocol/server-filesystem; workspace and decoy key are throw-away files. Calls use relative paths; no local absolute path is recorded."
+}

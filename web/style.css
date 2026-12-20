@@ -193,7 +193,19 @@ code { font-size: .88em; background: rgba(255, 255, 255, .055); border: 1px soli
 .layer.l6 .l-n { color: var(--green); border-color: rgba(139, 255, 224, .4); }
 
 /* wire */
+.wire-callout { margin: 0 0 16px; padding: 14px 16px; border: 1px solid rgba(255, 217, 163, .38); border-radius: 14px; background: linear-gradient(160deg, rgba(255, 217, 163, .085), rgba(255, 255, 255, .015)); font-size: 12.5px; line-height: 1.9; color: var(--muted); }
+.wire-callout b { color: var(--amber); }
+.wire-callout a { color: var(--cyan); border-bottom: 1px solid rgba(159, 230, 255, .3); }
+.wire-callout code { font-size: 10px; }
 .wire-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.real-strip { margin-top: 16px; border: 1px solid var(--line); border-radius: 16px; padding: 15px 16px; background: var(--panel); }
+.rs-k { font-family: var(--mono); font-size: 9px; letter-spacing: .16em; color: var(--green); margin-bottom: 11px; }
+.rs-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; }
+.rs-grid div { min-width: 0; }
+.rs-grid b { display: block; font-size: 11px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+.rs-grid span { font-size: 11px; line-height: 1.75; color: var(--muted); word-break: break-word; }
+.rs-note { margin: 11px 0 0; padding-top: 9px; border-top: 1px dashed rgba(255, 255, 255, .08); font-size: 10.5px; line-height: 1.8; color: var(--faint); }
+.rs-note code { font-size: 9px; }
 .panel { border: 1px solid var(--line); border-radius: 16px; padding: 14px 15px; background: var(--panel); min-width: 0; }
 .panel pre { margin: 0 0 10px; padding: 12px 13px; max-height: 360px; overflow: auto; border-radius: 11px; background: rgba(0, 0, 0, .55); border: 1px solid rgba(255, 255, 255, .06); font-size: 9.5px; line-height: 1.8; color: #cfe0ec; white-space: pre; tab-size: 2; }
 .wire-note { margin: 0; font-size: 11px; line-height: 1.8; color: var(--dim); }
@@ -288,6 +300,7 @@ code { font-size: .88em; background: rgba(255, 255, 255, .055); border: 1px soli
   .three { grid-template-columns: 1fr; }
   .stack { grid-template-columns: 1fr; }
   .layers { grid-template-columns: 1fr; }
+  .rs-grid { grid-template-columns: 1fr 1fr; }
   .brand em { display: none; }
 }
 @media (max-width: 680px) {
@@ -307,6 +320,8 @@ code { font-size: .88em; background: rgba(255, 255, 255, .055); border: 1px soli
   .limits-grid { grid-template-columns: 1fr; }
   .panel pre { font-size: 8.5px; }
   .article-page .nav a:not(.gh):not([href="index.html"]) { display: none; }
+  .rs-grid { grid-template-columns: 1fr; }
+  .wire-callout { font-size: 12px; padding: 12px 13px; }
   .art { font-size: 14.5px; }
   .art-code { font-size: 10px; }
   .art table { font-size: 11px; }

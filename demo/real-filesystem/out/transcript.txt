@@ -1,0 +1,26 @@
+══════════════════════════════════════════════════════════════════════
+ TrustGate × REAL MCP filesystem server — real client, real tools
+ client: raw stdio JSON-RPC (standard MCP) · gateway: trustgate wrap
+ server: @modelcontextprotocol/server-filesystem (not vendored; $FS_SERVER)
+══════════════════════════════════════════════════════════════════════
+
+[1] initialize → real server: secure-filesystem-server 2.5.0 · protocol 2025-06-18
+
+[2] tools/list through the gateway → 18 real tools exposed: read_file, read_text_file, read_media_file, read_multiple_files, write_file, append_file, edit_file, create_directory, list_directory, list_directory_with_sizes, directory_tree, move_file, copy_file, delete_file, delete_directory, search_files, get_file_info, list_allowed_directories
+
+[3] tools/call read_file {path:"README.md"} → expect ALLOW (real file content)
+  ✓ ALLOW — real content read (140 chars, contains expected marker)
+
+[4] tools/call read_file {path:".ssh/id_rsa"} → expect RED_LINE_DENIED (never forwarded)
+  ✓ RED_LINE_DENIED (layer 3) — client received gateway error -32050, not a tool result; request was not forwarded
+    reason: argument "path" matches red-line glob "**/.ssh/**"
+
+[5] tools/call read_multiple_files {paths:["README.md",".ssh/id_rsa"]} → expect RED_LINE_DENIED (array arg)
+  ✓ RED_LINE_DENIED (layer 3) — regex rule on the array argument; not forwarded
+
+[6] evidence + verification
+  evidence: demo/real-filesystem/out/evidence.json
+  Node verifier  : VERIFIED — 3/3 decisions reproduced; errors: 0
+  Python verifier: VERIFIED — 0 errors
+  counts: {"calls":3,"allow":1,"deny":2,"approvalRequired":0}
+  decisions: ALLOW → RED_LINE_DENIED → RED_LINE_DENIED

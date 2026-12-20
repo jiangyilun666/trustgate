@@ -30,7 +30,7 @@ MCP 的普及把这件事推到了临界点：工具调用的协议统一了，�
 
 ## 2. 怎么做：TrustGate 的六个决定与一份可重放的证据
 
-### 2.1 位置：改一行 MCP 配置，不改 Agent
+### 2.1 位置：改一行 MCP 配置 + 一份真实工具策略，不改 Agent
 
 ```
 MCP client  ⇄  trustgate wrap --policy policy.json -- <your MCP server>  ⇄  MCP server
@@ -43,7 +43,14 @@ MCP client  ⇄  trustgate wrap --policy policy.json -- <your MCP server>  ⇄  
 
 被拒绝时，客户端收到一个结构化 JSON-RPC 错误（`-32050`），`data` 里有决定、层号、原因、策略摘要、参数指纹和（如需要）审批请求号。
 
-这就是"底层"该有的位置：**协议层、语言无关、服务端无感**。
+这里必须补上一个我最初没写够、但每个接真实 server 的人都会先撞到的坑：**一行配置解决的是"接上"，真正的工作是"为真实 server 的工具名写策略"。**
+
+- 合成 demo 的工具名是 `filesystem.read` / `filesystem.write` / `contacts.read` …；真实官方 filesystem server 的工具名是 `read_file` / `write_file` / `read_multiple_files` / `list_directory` …（而且随版本变化：0.2.0 有 9 个，2.5.0 有 18 个）。
+- 默认 `exposeOnlyListed: true` 时，**不在策略目录里的工具，`tools/list` 看不到；直接调用 → `TOOL_NOT_ALLOWED`（L2，fail-closed）**。拿 demo 策略直接接真实 server，会看到"所有工具都被拒绝"——这是设计行为，不是故障。把 `exposeOnlyListed` 改成 `false` 也不解决：工具会显示，但调用仍会在 L2 被拒。
+- 参数名也要对齐：`read_file` 用 `path`，`move_file` / `copy_file` 用 `source` / `destination`，`read_multiple_files` 是数组 `paths`。一条 `deny` 规则只看一个参数；数组参数要单独写 `regex`（引擎把数组规范化为 canonical 文本再匹配），单路径才适合 `glob`。
+- 模板见 [`policies/filesystem-official.json`](https://github.com/jiangyilun666/trustgate/blob/main/policies/filesystem-official.json)；换成别的 server 时，先看它自己的 `tools/list` 再写一份。**升级 server 后也要同步策略**：新工具默认不可用（fail-closed），不会悄悄绕过。
+
+这就是"底层"该有的位置：**协议层、语言无关、服务端无感**——代价是每个新 server 要配一份真实的策略。
 
 ### 2.2 六层，先到先停
 
@@ -59,11 +66,12 @@ MCP client  ⇄  trustgate wrap --policy policy.json -- <your MCP server>  ⇄  
 几个刻意的设计：
 
 - **未知即拒绝**（fail closed）；省略 `risk` 视为 `high`；自动批准必须显式写 `approval: "auto"`。
+- **策略目录写的是真实 MCP 工具名**：`read_file` / `write_file` …；未知名称不会"自动归一化"到已知工具，而是 fail-closed。真实 server 接入见 2.1 与 2.3。
 - **红线先于审批**：`rm -rf ./notes` 不会先问你"要不要批准"，而是直接红线拒绝。
 - **序列先于审批**："先读联系人、再发邮件"在 L4 就被拦下，不给审批弹窗可乘之机。
 - **审批绑定精确参数**：`approvalId = "apr_" + sha256(tool + "\n" + 参数指纹 + "\n" + 策略摘要)[:24]`；改一个字节就是新指纹、新审批号，旧审批作废。审批人公钥写在**策略快照**里，所以"谁有权批准"也被摘要和签名保护。
 
-### 2.3 真实会话（demo 的可复跑结果）
+### 2.3 两次实测：合成会话（11 调用）与真实 filesystem server（3 调用）
 
 `node bin/trustgate.mjs demo` 会启动真实 gateway + 一个**合成 MCP server**（所有工具都是模拟的：不读盘、不联网、不执行 shell），由脚本扮演 Agent 发起 11 次调用，再用两个独立验证器校验证据：
 
@@ -85,7 +93,17 @@ MCP client  ⇄  trustgate wrap --policy policy.json -- <your MCP server>  ⇄  
 - **Node 验证器**：`VERIFIED — 11/11 decisions reproduced`。
 - **独立 Python 验证器**（仅标准库）：`VERIFIED`，同样的 11 个决定、同样的链头。
 - **7 种篡改**（改参数、把 `RED_LINE_DENIED` 改成 `ALLOW`、改策略快照、删最后一条调用、断 `prevHash`、改签名、移除已用审批）→ **Node 与 Python 7/7 全部拒绝**。
-- 测试：`node --test` → 18 passing。
+- 测试：`node --test` → 24 passing。
+
+**真实客户端实测**（`demo/real-filesystem/`，不是合成 server）：一个标准 stdio MCP 客户端 → TrustGate 网关 → **官方 `@modelcontextprotocol/server-filesystem`**（真实磁盘读写）。仓库附带 [`policies/filesystem-official.json`](https://github.com/jiangyilun666/trustgate/blob/main/policies/filesystem-official.json)（按真实工具名 `read_file` / `write_file` / `read_multiple_files` / … 编写）：
+
+- 握手：`secure-filesystem-server 2.5.0`，protocol `2025-06-18`；`tools/list` 经网关看到 **18 个真实工具**（旧版 0.2.0 为 9 个；网关只暴露"策略目录 ∩ server 实际工具"）。
+- `read_file {path:"README.md"}` → **放行**，读到真实磁盘内容。
+- `read_file {path:".ssh/id_rsa"}` → **`RED_LINE_DENIED`（L3）**：客户端收到的是网关的 JSON-RPC `-32050`，不是 server 的工具结果——请求没有转发（该 `.ssh/id_rsa` 是临时目录里的 decoy，不是真密钥）。
+- `read_multiple_files {paths:["README.md",".ssh/id_rsa"]}` → **`RED_LINE_DENIED`（L3）**：数组参数由 `regex` 规则拦住（`glob` 只适合单路径字符串）。
+- Node 验证器 `VERIFIED — 3/3 decisions reproduced`；独立 Python 验证器 `VERIFIED — 3/3`；产物已提交（无本机绝对路径）。同一份策略在 0.2.0 上同样跑通这 3 个决定。
+
+这组实测回答了一个常被质疑的问题："你是不是只在合成 demo 里自嗨？"——真实 server、真实文件、真实工具名，网关照样在转发前拦下，并且证据能被两套独立验证器复算。
 
 ### 2.4 证据：不是日志，是"可以被外人重算的决定"
 
@@ -133,6 +151,7 @@ MCP client  ⇄  trustgate wrap --policy policy.json -- <your MCP server>  ⇄  
 7. **响应内容不检查**。TrustGate 只看发出去的调用参数，不检查返回值（没有 DLP、没有输出过滤）。
 8. **v0.1 只支持 stdio**。Streamable HTTP / SSE、多租户、持久会话、管理界面、限流 / 配额、策略热加载、审计 `chainHead` 的外部锚定都在路线图上，尚未实现。
 9. **没有第三方审计**。它是参考实现，不是标准、不是认证；规范里明确写着"draft，1.0 前可能变"。所有数字与输出都提交在仓库里，欢迎复跑、挑错。
+10. **真实 server 要写"真实策略"**。策略目录的键是 server 的真实工具名；合成 demo 的 `filesystem.read` 换成真实 server 的 `read_file` 并不会自动生效——对不上就 `TOOL_NOT_ALLOWED`（fail-closed）。真实 server 的工具名 / 参数 / 数量还会随版本变（官方 filesystem：0.2.0 是 9 个、2.5.0 是 18 个），升级后要同步策略。仓库给了官方 filesystem 的模板与真实实测，但**别的 server 仍需要你自己写一份**；数组参数（如 `read_multiple_files.paths`）要单独写 `regex` 规则，一条 `path` 规则不会自动覆盖 `paths` / `source` / `destination`。
 
 一句话：**TrustGate 把"这次调用能不能做"变成一条有层级、有原因、可重放的记录，并让拒绝真的不发生、让证据真的能被外人重算；它不替你保证策略写得对，也不替你隔离进程。**
 
@@ -142,7 +161,7 @@ MCP client  ⇄  trustgate wrap --policy policy.json -- <your MCP server>  ⇄  
 
 我不想用"最强 / 第一 / 终极"这类词来评价自己的项目——安全团队对这类词的第一反应是关掉页面。真正决定一个东西能不能成为底层的，是四件很朴素的事：
 
-1. **接入成本是否接近零**：改一行 MCP 配置 vs 改 Agent 代码，答案很明显；
+1. **接入成本是否接近零**：改一行 MCP 配置 + 写一份真实工具策略 vs 改 Agent 代码；模板能覆盖常见 server（官方 filesystem 已附），但"零成本"是夸张——更准确说是"接入成本低、且不需要改 Agent 和服务端"；
 2. **是否语言 / 框架中立**：MCP 是协议，信任平面也应该是协议；
 3. **是否给出一份别人能独立验证的证据**：不是"相信我"，而是"你可以重算"；
 4. **是否诚实**：边界写清楚，不拦的东西明确说不拦——这反而是长期可用的前提。

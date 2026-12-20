@@ -4,11 +4,11 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>TrustGate — the MCP trust plane · 每次工具调用，先被决定，再被执行</title>
-<meta name="description" content="TrustGate 是 MCP 的信任平面：一行配置接管所有工具调用——六层策略先决定、再执行；审批绑定参数指纹；每个决定留下可离线重放、独立验证的签名证据。零运行时依赖，Node / Python / 浏览器三端验证。" />
+<meta name="description" content="TrustGate 是 MCP 的信任平面：一行配置 + 一份真实工具策略接管所有工具调用——六层策略先决定、再执行；审批绑定参数指纹；每个决定留下可离线重放、独立验证的签名证据。零运行时依赖，Node / Python / 浏览器三端验证。" />
 <meta name="theme-color" content="#040506" />
 <link rel="canonical" href="https://aetherj.xin/trustgate/" />
 <meta property="og:title" content="TrustGate — the MCP trust plane" />
-<meta property="og:description" content="每次 MCP 工具调用，先被决定，再被执行；每个决定都留下可重放、可独立验证的证据。一行配置，不需要改 Agent 代码。" />
+<meta property="og:description" content="每次 MCP 工具调用，先被决定，再被执行；每个决定都留下可重放、可独立验证的证据。一行配置 + 一份按真实工具名写的策略，不需要改 Agent 代码。" />
 <meta property="og:url" content="https://aetherj.xin/trustgate/" />
 <meta property="og:type" content="website" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23040506'/%3E%3Cpath d='M14 16h36v14c0 12-8 18-18 20-10-2-18-8-18-20z' fill='none' stroke='%239fe6ff' stroke-width='3'/%3E%3Cpath d='M22 32l7 7 13-15' fill='none' stroke='%238bffe0' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
@@ -47,7 +47,7 @@
         </div>
         <div class="hero-meta">
           <span><i class="dot ok"></i>零运行时依赖 · <b>Node ≥ 20</b></span>
-          <span><i class="dot ok"></i>一行 MCP 配置 · <b>任何客户端 / 任何语言的服务端</b></span>
+          <span><i class="dot ok"></i>一行配置 + 一份真实工具策略 · <b>任何 MCP 客户端 / 服务端</b></span>
           <span><i class="dot ok"></i><b>Node · Python · 浏览器</b> 同一份规则、同一份证据</span>
         </div>
       </div>
@@ -77,7 +77,7 @@
     <div class="wrap">
       <div class="eyebrow"><span>01</span> THE TRUST PLANE · 它接在哪</div>
       <h2>不是又一个库。是 Agent 与工具之间的那一层。</h2>
-      <p class="lead">MCP 正在变成 Agent 工具的 USB-C。TrustGate 就坐在 <b>MCP client</b> 与 <b>MCP server</b> 之间的 stdio 上：不改 Agent、不改框架、不改服务端——只把 MCP 配置里的 <code>command</code> 指向 <code>trustgate wrap</code>。</p>
+      <p class="lead">MCP 正在变成 Agent 工具的 USB-C。TrustGate 就坐在 <b>MCP client</b> 与 <b>MCP server</b> 之间的 stdio 上：不改 Agent、不改框架、不改服务端——只把 MCP 配置里的 <code>command</code> 指向 <code>trustgate wrap</code>，<b>再给它一份按真实工具名写的策略</b>（见下方"第一个坑"）。</p>
       <div class="flow">
         <div class="flow-card">
           <div class="fc-k">MCP CLIENT</div>
@@ -175,8 +175,9 @@
   <!-- ======================= WIRE ======================= -->
   <section class="section" id="wire">
     <div class="wrap">
-      <div class="eyebrow"><span>05</span> WIRE IT IN · 接进你的 Agent（一行）</div>
-      <h2>不改 Agent，不改服务端。改一行配置。</h2>
+      <div class="eyebrow"><span>05</span> WIRE IT IN · 接进你的 Agent（一行配置 + 一份策略）</div>
+      <h2>不改 Agent，不改服务端。改一行配置，写一份真实工具策略。</h2>
+      <div class="wire-callout">⚠️ <b>接真实 server 的第一个坑：工具名对不上。</b>本页 demo 与 <code>policies/agent-default.json</code> 是给<b>合成 server</b> 用的（<code>filesystem.read</code> / <code>filesystem.write</code> …）。真实官方 filesystem server 的工具叫 <code>read_file</code> / <code>write_file</code> / <code>read_multiple_files</code> …（<b>0.2.0 有 9 个、2.5.0 有 18 个</b>）。默认 <code>exposeOnlyListed: true</code> 下，名字对不上 → <code>tools/list</code> 看不到、调用直接 <code>TOOL_NOT_ALLOWED</code>（L2，fail-closed）；改成 <code>false</code> 也不解决（只是显示，调用仍拒）。<b>所以核心工作不是"改那一行配置"，而是为真实 server 的工具名写一份策略。</b>模板已附：<a href="https://github.com/jiangyilun666/trustgate/blob/main/policies/filesystem-official.json" target="_blank" rel="noopener">policies/filesystem-official.json ↗</a>　·　真实实测：<a href="https://github.com/jiangyilun666/trustgate/tree/main/demo/real-filesystem" target="_blank" rel="noopener">demo/real-filesystem ↗</a></div>
       <div class="wire-grid">
         <div class="panel">
           <div class="p-head"><span class="p-k">YOUR MCP CLIENT CONFIG</span><button class="mini-btn" type="button" data-copy="#cfgSnippet">复制</button></div>
@@ -186,7 +187,7 @@
       "command": "node",
       "args": [
         "/path/to/trustgate/bin/trustgate.mjs", "wrap",
-        "--policy", "/path/to/trustgate/policies/agent-default.json",
+        "--policy", "/path/to/trustgate/policies/filesystem-official.json",
         "--audit", "./trustgate-audit.jsonl",
         "--evidence", "./trustgate-evidence.json",
         "--approvals", "./trustgate-approvals.jsonl",
@@ -197,7 +198,7 @@
     }
   }
 }</pre>
-          <p class="wire-note">适用于任何"启动一个 stdio MCP server"的客户端：Claude Desktop、Cursor、Cline、Windsurf、OpenAI Agents SDK / LangChain 的 MCP 适配器等。服务端可以是任何语言、任何实现。删掉 <code>--key</code> 则生成未签名证据（仍可重放验证）。</p>
+          <p class="wire-note">示例 = <b>官方 filesystem server + 真实工具策略</b>（<code>read_file</code> / <code>write_file</code> / …）。适用于任何"启动一个 stdio MCP server"的客户端：Claude Desktop、Cursor、Cline、Windsurf、OpenAI Agents SDK / LangChain 的 MCP 适配器等。换别的 server：先看它的 <code>tools/list</code> 真实工具名与参数名（<code>read_file→path</code>、<code>move_file→source/destination</code>、<code>read_multiple_files→数组 paths</code>），复制 <code>filesystem-official.json</code> 改造；<b>不要</b>拿 <code>agent-default.json</code> 接真实 server。数组参数用 <code>regex</code>、单路径用 <code>glob</code>。删掉 <code>--key</code> 则生成未签名证据（仍可重放验证）。</p>
         </div>
         <div class="panel">
           <div class="p-head"><span class="p-k">60-SECOND QUICKSTART</span><button class="mini-btn" type="button" data-copy="#quickCmd">复制</button></div>
@@ -211,6 +212,14 @@ python verifiers/verify.py --evidence demo/out/evidence.json \
   --public-key keys/issuer.pub.json   # 独立 Python 验证
 node demo/tamper.mjs              # 7 种篡改，两种验证器全部拒绝
 
+# 真实客户端实测：官方 filesystem server（不随仓库分发，在别处安装）
+mkdir -p /tmp/trustgate-fs && cd /tmp/trustgate-fs && npm init -y \
+  && npm install @modelcontextprotocol/server-filesystem
+cd /path/to/trustgate
+FS_SERVER=/tmp/trustgate-fs/node_modules/@modelcontextprotocol/server-filesystem/dist/index.js \
+  node demo/real-filesystem/run.mjs
+# → 18 个真实工具；read_file(README.md) 放行；read_file(.ssh/id_rsa) 被拦；Node/Python 3/3
+
 # 人工审批一次待批调用
 node bin/trustgate.mjs pending --pending demo/out/pending.jsonl
 node bin/trustgate.mjs approve --pending demo/out/pending.jsonl \
@@ -221,6 +230,18 @@ node bin/trustgate.mjs approve --pending demo/out/pending.jsonl \
 node bin/trustgate.mjs keygen --out keys/my-issuer</pre>
           <p class="wire-note">要求 Node ≥ 20（用到 WebCrypto Ed25519）与零 npm 依赖；Python 验证器只用标准库。默认一次 gateway 进程 = 一个会话，证据/审计按会话写入。</p>
         </div>
+      </div>
+      <div class="real-strip">
+        <div class="rs-k">REAL-CLIENT TEST · 官方 filesystem server（不是合成 server）</div>
+        <div class="rs-grid">
+          <div><b>握手</b><span>secure-filesystem-server 2.5.0 · protocol 2025-06-18</span></div>
+          <div><b>真实工具</b><span>18 个（策略目录 ∩ server 工具；0.2.0 为 9 个；只列 7 个策略就看到 7 个）</span></div>
+          <div><b>安全调用</b><span>read_file("README.md") → ALLOW，读到真实磁盘内容</span></div>
+          <div><b>危险调用</b><span>read_file(".ssh/id_rsa") → RED_LINE_DENIED；客户端收到网关 -32050，不是 server 结果 → 未转发</span></div>
+          <div><b>数组参数</b><span>read_multiple_files(["README.md",".ssh/id_rsa"]) → RED_LINE_DENIED（regex 规则）</span></div>
+          <div><b>证据验证</b><span>Node VERIFIED 3/3 · 独立 Python VERIFIED 3/3</span></div>
+        </div>
+        <p class="rs-note">真实 server 不随仓库分发；<code>.ssh/id_rsa</code> 是临时目录里的 decoy（不是真密钥）；客户端只发相对路径，产物不含本机绝对路径。证据在 <code>demo/real-filesystem/out/</code>，复跑见 <code>demo/real-filesystem/README.md</code>。</p>
       </div>
     </div>
   </section>

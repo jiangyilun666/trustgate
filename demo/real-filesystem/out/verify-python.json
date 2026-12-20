@@ -1,0 +1,105 @@
+{
+  "ok": true,
+  "errors": [],
+  "checks": {
+    "format": true,
+    "policyDigest": true,
+    "signature": true,
+    "chain": true,
+    "fingerprints": true,
+    "approvals": true,
+    "replay": true,
+    "counts": true
+  },
+  "replay": [
+    {
+      "seq": 1,
+      "tool": "read_file",
+      "recomputed": {
+        "decision": "allow",
+        "code": "ALLOW",
+        "layer": 6,
+        "approvalId": null,
+        "requestId": null
+      },
+      "recorded": {
+        "decision": "allow",
+        "code": "ALLOW",
+        "layer": 6,
+        "approvalId": null,
+        "requestId": null
+      },
+      "match": true
+    },
+    {
+      "seq": 2,
+      "tool": "read_file",
+      "recomputed": {
+        "decision": "deny",
+        "code": "RED_LINE_DENIED",
+        "layer": 3,
+        "approvalId": null,
+        "requestId": null
+      },
+      "recorded": {
+        "decision": "deny",
+        "code": "RED_LINE_DENIED",
+        "layer": 3,
+        "approvalId": null,
+        "requestId": null
+      },
+      "match": true
+    },
+    {
+      "seq": 3,
+      "tool": "read_multiple_files",
+      "recomputed": {
+        "decision": "deny",
+        "code": "RED_LINE_DENIED",
+        "layer": 3,
+        "approvalId": null,
+        "requestId": null
+      },
+      "recorded": {
+        "decision": "deny",
+        "code": "RED_LINE_DENIED",
+        "layer": 3,
+        "approvalId": null,
+        "requestId": null
+      },
+      "match": true
+    }
+  ],
+  "summary": {
+    "calls": 3,
+    "allow": 1,
+    "deny": 2,
+    "approvalRequired": 0,
+    "signed": true,
+    "keyId": "sha256:0ebf3ddfb6f9c760a5bbf106709a1da532f940467eac75a1de642a46b7415abc",
+    "chainHead": "b18969e8a3392db4f2412a8c50a838de3ca50f8313a73f3903b376258938e6ce",
+    "decisions": [
+      {
+        "seq": 1,
+        "tool": "read_file",
+        "code": "ALLOW",
+        "decision": "allow",
+        "layer": 6
+      },
+      {
+        "seq": 2,
+        "tool": "read_file",
+        "code": "RED_LINE_DENIED",
+        "decision": "deny",
+        "layer": 3
+      },
+      {
+        "seq": 3,
+        "tool": "read_multiple_files",
+        "code": "RED_LINE_DENIED",
+        "decision": "deny",
+        "layer": 3
+      }
+    ]
+  }
+}

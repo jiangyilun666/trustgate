@@ -19,6 +19,14 @@ Transport in v0.1: newline-delimited JSON-RPC 2.0 over stdin/stdout (**stdio onl
 out of scope. Other MCP surfaces (`resources/*`, `prompts/*`, `initialize`, notifications) are forwarded
 unmodified; only `tools/list` and `tools/call` are policed.
 
+**Catalog keys are the wrapped server's exact MCP tool names.** `policy.tools` is not a normalized or renamed
+namespace: the official filesystem server's tools are `read_file`, `write_file`, `read_multiple_files`, …, not
+`filesystem.read`. A tool whose name is absent from `policy.tools` is hidden from `tools/list` (when
+`exposeOnlyListed !== false`) and any direct `tools/call` for it is denied with `TOOL_NOT_ALLOWED` at L2
+(fail-closed). `exposeOnlyListed: false` only stops the hiding — the L2 denial stays. Tool names, argument names
+and the number of tools differ between server implementations and versions; policies must be written from the
+server's own `tools/list` (see `policies/filesystem-official.json` and `demo/real-filesystem/`).
+
 ## 2. Wire behaviour (gateway)
 
 `trustgate wrap --policy <file> [options] -- <server command...>`
@@ -81,6 +89,10 @@ as-is, other values canonicalized).
 - `regex`: JavaScript RegExp syntax (searched anywhere). Rules should stay within the common subset shared with
   Python `re` (used by the Python verifier).
 - `equals`: strict equality.
+
+**Array-valued arguments** (e.g. official `read_multiple_files.paths`) are canonicalized to JSON text and matched
+as that text. Use `regex` for arrays (`"arg": "paths", "regex": "\\\\.ssh|..."`); a `glob` is a path matcher and
+is not a reliable fit for a JSON array. `glob` on a single string argument is normalized as described above.
 
 **Approval requirement**: a tool requires approval if `approval === "required"`, or if `approval` is absent and
 `risk !== "low"` (omitted `risk` is treated as `"high"`, fail closed). `approval: "auto"` opts out explicitly.
@@ -208,4 +220,11 @@ evidence as sensitive. An integrity-only (redacted) evidence mode is not impleme
 - Evidence contains raw arguments (see §7).
 - Approvals are reusable for identical `(tool, args, policyDigest)` until they expire; no single-use consumption
   marker exists in v0.1.
+- Policies are per-server and per-version: catalog keys must equal the server's actual tool names. A mismatched
+  catalog fails closed for every unlisted tool (`TOOL_NOT_ALLOWED`); `exposeOnlyListed: false` does **not** relax
+  the L2 check. Templates exist for the synthetic demo and the official filesystem server; other servers need a
+  policy written from their `tools/list`. A newly added server tool stays hidden until the catalog is updated.
+- `deny` rules match one argument at a time. Array arguments are matched against canonical JSON text, so use
+  `regex` there; a rule on `path` does not automatically inspect `paths`/`source`/`destination` — list each
+  argument explicitly.
 - §5/§6/§7 formats may change before 1.0.
