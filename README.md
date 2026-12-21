@@ -1,3 +1,5 @@
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/jiangyilun666/trustgate/badge)](https://scorecard.dev/viewer/?uri=github.com/jiangyilun666/trustgate)
+
 我让任何使用 MCP 的 Agent 平台，在不改一行 Agent 代码的前提下，让每一次工具调用先经过六层策略决定，并留下可离线重放、独立验证的签名证据。
 
 > **TrustGate — the MCP trust plane.** One line in your MCP config. Every tool call becomes a policy decision; every decision becomes replayable, independently verifiable evidence.
