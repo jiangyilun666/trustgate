@@ -17,3 +17,7 @@ __pycache__/
 *.pyc
 .DS_Store
 node_modules/
+
+# security scan output / toolchain
+security/out/
+security/.tools/
