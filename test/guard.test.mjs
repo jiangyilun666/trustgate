@@ -305,3 +305,60 @@ test('Python and Node verifiers recompute the guard verdict: a tampered recorded
     try { rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }
   }
 });
+
+test('MCP meta tool: trustgate_guard_attestation is listed with guard, answered locally, not forwarded or counted in evidence', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'trustgate-guard-meta-'));
+  const gw = startGateway(tmp, ['--guard']);
+  try {
+    await init(gw);
+    const list = await gw.rpc('tools/list', {});
+    const names = list.result.tools.map((t) => t.name);
+    assert.ok(names.includes('trustgate_guard_attestation'), names.join(','));
+    assert.equal(names.filter((n) => n === 'trustgate_guard_attestation').length, 1);
+    assert.equal(names.length, 7, '6 policy tools + 1 meta tool');
+
+    const meta = await gw.tool('trustgate_guard_attestation', {});
+    assert.equal(meta.error, undefined);
+    const payload = JSON.parse(meta.result.content[0].text);
+    assert.equal(payload.format, 'trustgate.guard_attestation/v1');
+    assert.equal(payload.guardVersion, '0.4.0');
+    assert.equal(payload.source, 'policy');
+    assert.match(payload.configDigest, /^[0-9a-f]{64}$/);
+    assert.equal(payload.verification.contentDigest, GUARD_ATTESTATION_PIN.contentDigest);
+    assert.equal(payload.verification.bounded, true);
+    assert.equal(payload.verification.overallOk, true);
+    assert.equal(payload.verification.checkedStates, 92160);
+    assert.equal(payload.verification.approvalInvariants, '9/9');
+    assert.equal(payload.verification.negativeControls, '3/3');
+    assert.equal(meta.result.structuredContent.verification.contentDigest, GUARD_ATTESTATION_PIN.contentDigest);
+
+    const read = await gw.tool('filesystem.read', { path: 'notes/weekly.md' });
+    assert.equal(read.error, undefined);
+    await gw.close();
+    const evidence = JSON.parse(readFileSync(gw.paths.evidence, 'utf8'));
+    assert.equal(evidence.calls.length, 1, 'meta call must not be counted as an upstream call');
+    assert.equal(evidence.calls[0].tool, 'filesystem.read');
+    const verified = await verifyEvidence(evidence, { publicKey: issuerPub.publicKey, requireSignature: true });
+    assert.equal(verified.ok, true, JSON.stringify(verified.errors));
+    assert.equal(verified.checks.guard, true);
+  } finally {
+    try { rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+});
+
+test('MCP meta tool is absent when guard is not enabled', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'trustgate-guard-meta-off-'));
+  const gw = startGateway(tmp);
+  try {
+    await init(gw);
+    const list = await gw.rpc('tools/list', {});
+    const names = list.result.tools.map((t) => t.name);
+    assert.ok(!names.includes('trustgate_guard_attestation'));
+    assert.equal(names.length, 6);
+    const meta = await gw.tool('trustgate_guard_attestation', {});
+    assert.equal(meta.error.data.code, 'TOOL_NOT_ALLOWED');
+    await gw.close();
+  } finally {
+    try { rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+});

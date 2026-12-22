@@ -24,6 +24,12 @@ import { EVIDENCE_FORMAT, GENESIS_HASH } from './verify.mjs';
 
 const DENY_JSONRPC_CODE = -32050;
 const ERROR_JSONRPC_CODE = -32051;
+const GUARD_META_TOOL = {
+  name: 'trustgate_guard_attestation',
+  description: 'Read-only TrustGate meta tool: return the pinned bounded-verification attestation of the omni-guard kernel enforced by this gateway (version, guard source, config digest, report content digest, property/mutant/invariant counts, scope). It never calls the upstream MCP server and never changes policy state. Available only when the verified-guard layer is enabled.',
+  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+};
+
 const GUARD_ATTESTATION = (() => {
   try {
     const report = JSON.parse(readFileSync(new URL('../vendor/omni-guard/verification-report.json', import.meta.url), 'utf8'));
@@ -35,7 +41,11 @@ const GUARD_ATTESTATION = (() => {
       checkedStates: report.summary?.policyStatesChecked ?? null,
       policyProperties: `${report.summary?.policyPropertiesHolding ?? '?'}/${report.summary?.policyPropertiesTotal ?? '?'}`,
       approvalInvariants: `${report.summary?.approvalInvariantsHolding ?? '?'}/${report.summary?.approvalInvariantsTotal ?? '?'}`,
+      approvalSequences: report.summary?.approvalSequencesChecked ?? null,
+      sequenceProperties: `${report.summary?.sequencePropertiesHolding ?? '?'}/${report.summary?.sequencePropertiesTotal ?? '?'}`,
+      mutants: `${report.summary?.mutantsCaught ?? '?'}/${report.summary?.mutantsTotal ?? '?'}`,
       negativeControls: `${report.summary?.approvalNegativeControlsCaught ?? '?'}/${report.summary?.approvalNegativeControlsTotal ?? '?'}`,
+      scope: typeof report.scope?.statement === 'string' ? report.scope.statement : null,
     };
   } catch { return null; }
 })();
@@ -201,6 +211,24 @@ export async function runGateway(opts) {
     const params = (msg.params && typeof msg.params === 'object') ? msg.params : {};
     const tool = typeof params.name === 'string' ? params.name : '';
     const callArgs = params.arguments === undefined ? {} : params.arguments;
+    // Read-only meta tool: exposes the pinned verification attestation over MCP.
+    // It is answered by the gateway itself, never forwarded, not a policy call
+    // and not counted as an upstream call in evidence.
+    if (guard && tool === GUARD_META_TOOL.name) {
+      const payload = {
+        format: 'trustgate.guard_attestation/v1',
+        guardVersion: OMNI_GUARD_VERSION,
+        source: guardMeta.source,
+        configDigest: guardMeta.configDigest,
+        verification: GUARD_ATTESTATION,
+      };
+      sendToClient({
+        jsonrpc: '2.0',
+        id: msg.id === undefined ? null : msg.id,
+        result: { content: [{ type: 'text', text: JSON.stringify(payload) }], structuredContent: payload },
+      });
+      return;
+    }
     let fingerprint;
     try {
       fingerprint = await computeFingerprint(callArgs);
@@ -343,6 +371,10 @@ export async function runGateway(opts) {
         pendingListIds.delete(msg.id);
         if (exposeOnlyListed && msg.result && Array.isArray(msg.result.tools)) {
           msg.result.tools = msg.result.tools.filter((t) => t && typeof t.name === 'string' && Object.prototype.hasOwnProperty.call(policy.tools, t.name));
+        }
+        if (guard && msg.result && Array.isArray(msg.result.tools)) {
+          msg.result.tools = msg.result.tools.filter((t) => t && t.name !== GUARD_META_TOOL.name);
+          msg.result.tools.push(GUARD_META_TOOL);
         }
         try { process.stdout.write(JSON.stringify(msg) + '\n'); } catch { /* ignore */ }
       } else {
