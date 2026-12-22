@@ -5,6 +5,7 @@ import { sha256Hex, ed25519Verify } from './crypto.mjs';
 import { evaluate, policyDigest, verifyApproval, nextTaints, applyGuardVerdict, summarizeGuardDecision } from './engine.mjs';
 import { createGuard } from '../vendor/omni-guard/guard.js';
 import { GUARD_ATTESTATION_PIN } from './guard-attestation.mjs';
+import { deriveGuardConfig } from './guard-policy.mjs';
 
 export const EVIDENCE_FORMAT = 'trustgate.evidence/v1';
 export const GENESIS_HASH = '0'.repeat(64);
@@ -47,6 +48,7 @@ export async function verifyEvidence(bundle, options = {}) {
 
   // ---- optional verified-guard binding (omni-guard 0.4.0, vendored kernel)
   let guardKernel = null;
+  let guardNowMs = 0;
   const guardBlock = bundle.guard;
   if (guardBlock !== undefined && guardBlock !== null) {
     checks.guard = false;
@@ -61,8 +63,24 @@ export async function verifyEvidence(bundle, options = {}) {
       const att = guardBlock.attestation && typeof guardBlock.attestation === 'object' ? guardBlock.attestation : {};
       if (att.contentDigest !== GUARD_ATTESTATION_PIN.contentDigest) add('E_GUARD_ATTESTATION', 'guard attestation digest does not match the pinned bounded verification report');
       if (att.bounded !== true || att.overallOk !== true) add('E_GUARD_ATTESTATION', 'guard attestation is not bounded+ok');
-      if (configDigest === guardBlock.configDigest && att.contentDigest === GUARD_ATTESTATION_PIN.contentDigest && att.bounded === true && att.overallOk === true) {
-        try { guardKernel = createGuard(guardBlock.config); checks.guard = true; } catch (e) { add('E_GUARD_CONFIG', `guard config is invalid: ${e.message}`); }
+      let drift = false;
+      if (guardBlock.source === 'policy') {
+        try {
+          const derived = deriveGuardConfig(policy);
+          if (canonical(derived) !== canonical(guardBlock.config)) {
+            drift = true;
+            add('E_GUARD_POLICY_DRIFT', 'guard config does not match deriveGuardConfig(policy) for source=policy');
+          }
+        } catch (e) {
+          drift = true;
+          add('E_GUARD_POLICY_DRIFT', `cannot derive guard config from policy: ${e.message}`);
+        }
+      } else if (guardBlock.source !== 'file' && guardBlock.source !== undefined) {
+        drift = true;
+        add('E_GUARD_FORMAT', `unknown guard source: ${String(guardBlock.source)}`);
+      }
+      if (!drift && configDigest === guardBlock.configDigest && att.contentDigest === GUARD_ATTESTATION_PIN.contentDigest && att.bounded === true && att.overallOk === true) {
+        try { guardKernel = createGuard({ ...guardBlock.config, now: () => guardNowMs }); checks.guard = true; } catch (e) { add('E_GUARD_CONFIG', `guard config is invalid: ${e.message}`); }
       }
     }
   }
@@ -206,6 +224,7 @@ export async function verifyEvidence(bundle, options = {}) {
           nowUnix: Date.parse(r.ts) / 1000,
         });
         if (guardKernel) {
+          guardNowMs = Date.parse(r.ts);
           const gd = guardKernel.evaluate(c.tool, argsNow);
           const gs = summarizeGuardDecision(gd);
           if (canonical(gs) !== canonical(r.guard === undefined ? null : r.guard)) {

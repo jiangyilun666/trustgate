@@ -14,6 +14,8 @@ import argparse
 import base64
 import hashlib
 
+from guard_eval import UNSET as GUARD_UNSET, derive_guard_config, guard_decision
+
 GUARD_ATTESTATION_PIN = {
     "format": "omni-guard.binding/v1",
     "version": "0.4.0",
@@ -388,7 +390,21 @@ def verify_evidence(bundle, public_key: str | None = None, require_signature: bo
                 add("E_GUARD_ATTESTATION", "guard attestation digest does not match the pinned bounded verification report")
             if att.get("bounded") is not True or att.get("overallOk") is not True:
                 add("E_GUARD_ATTESTATION", "guard attestation is not bounded+ok")
-            if config_digest == guard_block.get("configDigest") and att.get("contentDigest") == GUARD_ATTESTATION_PIN["contentDigest"] \
+            drift = False
+            source = guard_block.get("source")
+            if source == "policy":
+                try:
+                    derived = derive_guard_config(policy)
+                    if canonical(derived) != canonical(guard_block.get("config")):
+                        drift = True
+                        add("E_GUARD_POLICY_DRIFT", "guard config does not match deriveGuardConfig(policy) for source=policy")
+                except Exception as exc:
+                    drift = True
+                    add("E_GUARD_POLICY_DRIFT", f"cannot derive guard config from policy: {exc}")
+            elif source not in (None, "file"):
+                drift = True
+                add("E_GUARD_FORMAT", f"unknown guard source: {source}")
+            if not drift and config_digest == guard_block.get("configDigest") and att.get("contentDigest") == GUARD_ATTESTATION_PIN["contentDigest"] \
                     and att.get("bounded") is True and att.get("overallOk") is True:
                 checks["guard"] = True
 
@@ -509,8 +525,18 @@ def verify_evidence(bundle, public_key: str | None = None, require_signature: bo
                 if recorded_guard is None:
                     replay_ok = False
                     add("E_GUARD_REPLAY", f"call {i + 1}: guard binding is present but the receipt has no guard verdict", i + 1)
-                else:
-                    d = apply_guard_verdict(d, recorded_guard, policy, tool=str(c.get("tool", "")),
+                try:
+                    raw_args = c["arguments"] if "arguments" in c else GUARD_UNSET
+                    recomputed = guard_decision(guard_block.get("config"), str(c.get("tool", "")), raw_args, now_unix * 1000.0)
+                except Exception as exc:
+                    replay_ok = False
+                    add("E_GUARD_REPLAY", f"call {i + 1}: guard kernel replay failed: {exc}", i + 1)
+                    recomputed = None
+                if recomputed is not None:
+                    if recorded_guard is None or canonical(recorded_guard) != canonical(recomputed):
+                        replay_ok = False
+                        add("E_GUARD_REPLAY", f"call {i + 1}: omni-guard verdict does not reproduce (recomputed {recomputed.get('verdict')}/{recomputed.get('code')} vs recorded {recorded_guard})", i + 1)
+                    d = apply_guard_verdict(d, recomputed, policy, tool=str(c.get("tool", "")),
                                             params_fingerprint=str(c.get("paramsFingerprint", "")), digest=digest,
                                             approvals=approvals_used, now_unix=now_unix)
             elif recorded_guard is not None:
@@ -581,7 +607,7 @@ def main(argv: list[str] | None = None) -> int:
     labels = [("format", "format"), ("policyDigest", "policy snapshot digest"), ("signature", "signature"), ("chain", "receipt hash chain"),
               ("fingerprints", "call fingerprints"), ("approvals", "approval records"), ("replay", "decision replay"), ("counts", "counts")]
     if bundle.get("guard") is not None:
-        labels.append(("guard", "omni-guard binding (attestation + recorded composition; kernel replay is Node/browser)"))
+        labels.append(("guard", "omni-guard binding (attestation + re-evaluated guard kernel)"))
     print("TrustGate evidence verification (Python, independent)")
     print(f"  evidence : {a.evidence}")
     print(f"  policy   : {(bundle.get('policy') or {}).get('name', '?')} · {str((bundle.get('policy') or {}).get('digest', ''))[:16]}…")

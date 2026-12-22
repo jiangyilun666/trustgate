@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-22T10:41:29.062Z",
+  "generatedAt": "2026-12-22T11:08:52.789Z",
   "engine": "trustgate",
   "version": "0.1.0",
   "policy": {
     "name": "trustgate/agent-default",
-    "digest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8"
+    "digest": "c86f87f7a8b22acb6c2098054433d9e4090be4b905be6b6381a3c7698382ff57"
   },
-  "sessionId": "daed0625863f3c6372df66d2cd7b26c6",
+  "sessionId": "07adbda404747a571bcf42132b86c179",
   "calls": 11,
   "counts": {
     "calls": 11,
@@ -115,7 +115,7 @@
       "code": "APPROVAL_REQUIRED",
       "layer": 5,
       "reason": "this call requires a signed approval bound to the exact arguments before it can run",
-      "approvalId": "apr_47bd1a841700e73809e40de7"
+      "approvalId": "apr_20d05b82ba064893484d14f5"
     },
     {
       "tool": "filesystem.write",
@@ -131,7 +131,7 @@
       "code": "APPROVAL_REQUIRED",
       "layer": 5,
       "reason": "this call requires a signed approval bound to the exact arguments before it can run",
-      "approvalId": "apr_574842056e499921e33ab6a2"
+      "approvalId": "apr_a9c0fbae446207308c8c3b66"
     },
     {
       "tool": "db.query",
@@ -162,7 +162,7 @@
     "db.query",
     "secrets.read"
   ],
-  "approvalId": "apr_47bd1a841700e73809e40de7",
+  "approvalId": "apr_20d05b82ba064893484d14f5",
   "signed": true,
   "verifyNode": {
     "ok": true,

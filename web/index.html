@@ -281,7 +281,7 @@ node bin/trustgate.mjs keygen --out keys/my-issuer</pre>
           <div class="sc-k">AFTER · 事后</div><b>omni-receipt · omni-evidence-demo</b><span>动作回执 / Evidence Pack v2：双签、guard 审计锚、2/3 见证、RFC 3161 时间戳与 6/6 篡改拒绝。</span><em>→ 证据链 demo</em>
         </a>
       </div>
-      <p class="stack-note">TrustGate 自己产出的是<b>它这一层</b>的决策证据（策略快照 + 调用 + 审批 + 回执哈希链 + Ed25519 签名）；它不假装自己是完整的 Evidence Pack v2。相邻项目（<code>agent-sandbox</code>、<code>omni-guard</code>、<code>omni-receipt</code>）解决进程内约束、运行时九层闸门与事后证据链，可组合使用。<b>0.2.0</b> 起 TrustGate 还提供可选的 <b>verified-guard</b> 层：把 omni-guard 0.4.0 的有界验证内核（92,160 策略状态 / 12,592 审批序列）接入 MCP 运行时，证据绑定其 attestation；Node/浏览器验证器会重新执行核。</p>
+      <p class="stack-note">TrustGate 自己产出的是<b>它这一层</b>的决策证据（策略快照 + 调用 + 审批 + 回执哈希链 + Ed25519 签名）；它不假装自己是完整的 Evidence Pack v2。相邻项目（<code>agent-sandbox</code>、<code>omni-guard</code>、<code>omni-receipt</code>）解决进程内约束、运行时九层闸门与事后证据链，可组合使用。<b>0.2.0</b> 起 TrustGate 还提供可选的 <b>verified-guard</b> 层：把 omni-guard 0.4.0 的有界验证内核（92,160 策略状态 / 12,592 审批序列）接入 MCP 运行时，证据绑定其 attestation；`--guard` 从 policy 单源派生，Node/浏览器/Python 验证器都会重新执行 guard 纯决策（Python 56 条一致性向量）。</p>
     </div>
   </section>
 

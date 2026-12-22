@@ -19,7 +19,7 @@ import { readPending, appendJsonl } from '../src/store.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 const DEFAULTS = {
   audit: 'trustgate-audit.jsonl',
   evidence: 'trustgate-evidence.json',
@@ -56,7 +56,7 @@ function usage() {
   process.stdout.write(`trustgate ${VERSION} — every MCP tool call gets a decision, and every decision gets replayable evidence.
 
 USAGE
-  trustgate wrap    --policy <file> [--guard-config <guard-config.json>]
+  trustgate wrap    --policy <file> [--guard | --guard-config <guard-config.json>]
                     [--key <issuer.key.json>] [--issuer <name>]
                     [--audit f] [--evidence f] [--approvals f] [--pending f]
                     [--kill-file f] [--quiet] -- <server command...>
@@ -81,20 +81,25 @@ FILES (defaults, relative to the current directory)
 }
 
 async function cmdWrap(argv) {
-  const { opts, after } = parse(argv, ['quiet', 'help']);
+  const { opts, after } = parse(argv, ['quiet', 'help', 'guard']);
   if (opts.help) { usage(); return 0; }
   if (!opts.policy) { process.stderr.write('trustgate wrap: --policy <file> is required\n'); return 2; }
   if (!after || !after.length) { process.stderr.write('trustgate wrap: a server command is required after --\n'); return 2; }
   const policyFile = resolve(opts.policy);
   let policyText;
   try { policyText = readFileSync(policyFile, 'utf8'); } catch (e) { process.stderr.write(`trustgate wrap: cannot read policy ${policyFile}: ${e.message}\n`); return 2; }
+  if (opts.guard && opts['guard-config']) { process.stderr.write('trustgate wrap: use either --guard (derive from policy) or --guard-config <file>, not both\n'); return 2; }
   let guardConfig = null;
+  let guardSource = null;
   if (opts['guard-config']) {
     const guardFile = resolve(opts['guard-config']);
     let parsed;
     try { parsed = JSON.parse(readFileSync(guardFile, 'utf8')); } catch (e) { process.stderr.write(`trustgate wrap: cannot read --guard-config ${guardFile}: ${e.message}\n`); return 2; }
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) { process.stderr.write('trustgate wrap: --guard-config must be a JSON object (omni-guard options)\n'); return 2; }
     guardConfig = parsed;
+    guardSource = 'file';
+  } else if (opts.guard) {
+    guardSource = 'policy';
   }
   await runGateway({
     policyText,
@@ -107,6 +112,7 @@ async function cmdWrap(argv) {
     issuer: opts.issuer || 'trustgate',
     quiet: !!opts.quiet,
     guardConfig,
+    guardSource,
     serverCmd: after,
   });
   return new Promise(() => { /* runGateway owns the process lifetime */ });

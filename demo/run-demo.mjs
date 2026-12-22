@@ -29,7 +29,7 @@ async function main() {
   const gateway = spawn(process.execPath, [
     'bin/trustgate.mjs', 'wrap',
     '--policy', 'policies/agent-default.json',
-    '--guard-config', 'policies/verified-agent.guard.json',
+    '--guard',
     '--audit', PATHS.audit, '--evidence', PATHS.evidence,
     '--approvals', PATHS.approvals, '--pending', PATHS.pending,
     '--key', 'keys/issuer.key.json', '--issuer', 'Aether_J (demo issuer)',

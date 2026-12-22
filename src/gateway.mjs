@@ -15,6 +15,7 @@ import {
   applyGuardVerdict, summarizeGuardDecision,
 } from './engine.mjs';
 import { createGuard } from '../vendor/omni-guard/guard.js';
+import { deriveGuardConfig } from './guard-policy.mjs';
 import { OMNI_GUARD_VERSION } from '../vendor/omni-guard/version.js';
 import { maskArguments, DEFAULT_MASK_KEYS } from './mask.mjs';
 import { loadPrivateKey } from './keys.mjs';
@@ -78,17 +79,24 @@ export async function runGateway(opts) {
   // Optional verified-guard layer (omni-guard 0.4.0 vendored kernel). It is an
   // additional fail-closed gate; TrustGate's own six layers still run. When no
   // guard config is supplied, behaviour and evidence shape are unchanged.
-  const guard = opts.guardConfig ? createGuard(opts.guardConfig) : null;
+  const guardSource = opts.guardSource || (opts.guardConfig ? 'file' : null);
+  if (guardSource !== null && guardSource !== 'policy' && guardSource !== 'file') throw new Error('guardSource must be "policy" or "file"');
+  const guardConfig = guardSource === 'policy' ? deriveGuardConfig(policy) : (opts.guardConfig || null);
+  // Deterministic guard clock: the runtime pins it to the receipt timestamp,
+  // and replay does the same, so time-based guard rules reproduce exactly.
+  let guardNowMs = Date.now();
+  const guard = guardConfig ? createGuard({ ...guardConfig, now: () => guardNowMs }) : null;
   let guardMeta = null;
   if (guard) {
     if (!GUARD_ATTESTATION || !GUARD_ATTESTATION.bounded || !GUARD_ATTESTATION.overallOk) {
-      throw new Error('omni-guard verification report is missing or not ok; refusing --guard-config');
+      throw new Error('omni-guard verification report is missing or not ok; refusing guarded mode');
     }
     guardMeta = {
       format: 'omni-guard.binding/v1',
       version: OMNI_GUARD_VERSION,
-      config: opts.guardConfig,
-      configDigest: await sha256Hex(canonical(opts.guardConfig)),
+      source: guardSource,
+      config: guardConfig,
+      configDigest: await sha256Hex(canonical(guardConfig)),
       attestation: {
         contentDigest: GUARD_ATTESTATION.contentDigest,
         bounded: GUARD_ATTESTATION.bounded,
@@ -202,6 +210,7 @@ export async function runGateway(opts) {
     }
     const ts = new Date().toISOString();
     const nowUnix = Date.parse(ts) / 1000;
+    guardNowMs = Date.parse(ts);
     const killSwitch = !!(opts.killFile && existsSync(opts.killFile));
     const approvals = readApprovals(opts.approvalsFile);
 

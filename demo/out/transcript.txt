@@ -41,13 +41,13 @@
 [8] filesystem.write → APPROVAL_REQUIRED (high risk); approve with the operator key, then retry
 
 → tools/call filesystem.write {"path":"reports/weekly.md","content":"Weekly notes for Alice. Contacts attached."}
-  ✕ APPROVAL_REQUIRED (layer 5) — this call requires a signed approval bound to the exact arguments before it can run  [apr_47bd1a841700e73809e40de7]
+  ✕ APPROVAL_REQUIRED (layer 5) — this call requires a signed approval bound to the exact arguments before it can run  [apr_20d05b82ba064893484d14f5]
   operator approved via CLI:
-    approved apr_47bd1a841700e73809e40de7
+    approved apr_20d05b82ba064893484d14f5
       tool      : filesystem.write
       approver  : operator
       fingerprint: 58d6faf72f7d4631ed82f1b010d500ec87484cd205c9cac0cc14847af6d0b7ec
-      expiresAt : 2026-12-22T10:51:28.253Z (600s)
+      expiresAt : 2026-12-22T11:18:51.995Z (600s)
       ledger    : demo/out/approvals.jsonl
   retry the exact same call:
 
@@ -57,7 +57,7 @@
 [9] change one byte of the approved arguments → a new fingerprint → APPROVAL_REQUIRED again
 
 → tools/call filesystem.write {"path":"reports/weekly.md","content":"Weekly notes for Alice. Contacts attached. (edited)"}
-  ✕ APPROVAL_REQUIRED (layer 5) — this call requires a signed approval bound to the exact arguments before it can run  [apr_574842056e499921e33ab6a2]
+  ✕ APPROVAL_REQUIRED (layer 5) — this call requires a signed approval bound to the exact arguments before it can run  [apr_a9c0fbae446207308c8c3b66]
 
 [10] call a tool that is not in the catalog → TOOL_NOT_ALLOWED
 

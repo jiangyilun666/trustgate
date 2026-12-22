@@ -157,5 +157,11 @@
       "private_key",
       "otp"
     ]
+  },
+  "guard": {
+    "allowedRoots": [
+      "notes",
+      "reports"
+    ]
   }
 }

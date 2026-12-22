@@ -7,6 +7,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { verifyEvidence } from '../src/verify.mjs';
+import { canonical } from '../src/canonical.mjs';
+import { sha256Hex } from '../src/crypto.mjs';
 import { GUARD_ATTESTATION_PIN } from '../src/guard-attestation.mjs';
 import { OMNI_GUARD_VERSION } from '../vendor/omni-guard/version.js';
 
@@ -197,6 +199,43 @@ test('verified guard layer: guard approval requirement escalates a base allow; s
     assert.equal(verified.ok, true, JSON.stringify(verified.errors));
     assert.equal(verified.checks.guard, true);
     assert.ok(verified.replay.every((r) => r.match));
+  } finally {
+    try { rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+});
+
+test('policy-derived guard mode (--guard): one policy snapshot, verifier re-derives and rejects drift', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'trustgate-guard-policy-'));
+  const policy = JSON.parse(readFileSync(resolve(ROOT, 'policies/agent-default.json'), 'utf8'));
+  policy.name = 'trustgate/test-guard-policy';
+  policy.guard = { allowedRoots: ['notes', 'reports'] };
+  const policyFile = join(tmp, 'policy.json');
+  writeFileSync(policyFile, JSON.stringify(policy));
+  const gw = startGateway(tmp, ['--guard'], policyFile);
+  try {
+    await init(gw);
+    const read = await gw.tool('filesystem.read', { path: 'notes/weekly.md' });
+    assert.equal(read.error, undefined);
+    const write = await gw.tool('filesystem.write', { path: 'reports/weekly.md', content: 'hello' });
+    assert.equal(write.error.data.code, 'APPROVAL_REQUIRED');
+    await gw.close();
+    const evidence = JSON.parse(readFileSync(gw.paths.evidence, 'utf8'));
+    assert.equal(evidence.guard.source, 'policy');
+    assert.deepEqual(evidence.guard.config.allowedRoots, ['notes', 'reports']);
+    assert.deepEqual(evidence.guard.config.actions.map((a) => a.id), ['filesystem.read', 'filesystem.write', 'contacts.read', 'email.send', 'http.request', 'shell.exec']);
+    const verified = await verifyEvidence(evidence, { publicKey: issuerPub.publicKey, requireSignature: true });
+    assert.equal(verified.ok, true, JSON.stringify(verified.errors));
+    assert.equal(verified.checks.guard, true);
+
+    // Drift: edit the recorded guard config + its digest, drop the signature; the
+    // verifier must still catch that it no longer matches deriveGuardConfig(policy).
+    const drifted = JSON.parse(JSON.stringify(evidence));
+    drifted.guard.config.allowedRoots = ['reports'];
+    drifted.guard.configDigest = await sha256Hex(canonical(drifted.guard.config));
+    delete drifted.signature;
+    const bad = await verifyEvidence(drifted, { publicKey: issuerPub.publicKey, requireSignature: false });
+    assert.equal(bad.ok, false);
+    assert.ok(bad.errors.some((e) => e.code === 'E_GUARD_POLICY_DRIFT'), JSON.stringify(bad.errors.map((e) => e.code)));
   } finally {
     try { rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }
   }

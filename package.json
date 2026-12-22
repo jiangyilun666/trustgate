@@ -1,6 +1,6 @@
 {
   "name": "trustgate",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "TrustGate — the MCP trust plane. Every tool call becomes a policy decision, every decision becomes replayable evidence, and an optional verified-guard layer binds the bounded-verified omni-guard kernel into MCP enforcement.",
   "type": "module",
   "license": "MIT",
