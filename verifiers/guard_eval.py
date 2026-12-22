@@ -358,8 +358,8 @@ def _rule_matches(rule, action: str, params: dict, now_ms: float) -> bool:
         return False
     if rule.get("action") != action:
         return False
-    if rule.get("agentId") is not None:
-        return False  # TrustGate guard config carries no agent id
+    if "agentId" in rule:
+        return False  # TrustGate guard config carries no agent id (JS: rule.agentId !== undefined)
     pattern = rule.get("paramsPattern")
     if not isinstance(pattern, list):
         return False

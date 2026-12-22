@@ -116,7 +116,14 @@ const cases = [
   ['paths array inside allowed', { ...baseConfig, actions: [...baseActions] }, 'file.read', { paths: ['/srv/workspace/a', '/srv/workspace/b'] }],
   ['paths array outside blocked', baseConfig, 'file.read', { paths: ['/srv/workspace/a', '/etc/passwd'] }],
   ['nested credential key egress blocked', baseConfig, 'email.send', { to: 'a@b.c', meta: { nested: { secret: 'x' } } }],
+  ['explicit credentialMaterial flag blocked', baseConfig, 'email.send', { to: 'a@b.c', credentialMaterial: 'yes' }],
+  ['explicit attachCredential flag blocked', baseConfig, 'email.send', { to: 'a@b.c', attachCredential: true }],
+  ['explicit containsSecret flag blocked', baseConfig, 'email.send', { to: 'a@b.c', containsSecret: true }],
+  ['credentialMaterial numeric zero not truthy', baseConfig, 'email.send', { to: 'a@b.c', credentialMaterial: 0 }],
 ];
+const agentRuleConfig = { ...rulesConfig, rules: [{ id: 'agent-rule', action: 'note.save', agentId: 'a', paramsPattern: [], expiresAt: NOW + 60000 }] };
+cases.push(['rule with agentId does not match (no agent)', agentRuleConfig, 'note.save', { x: 1 }]);
+
 
 const vectors = cases.map(([id, config, action, params, nowMs, omitParams], index) => {
   const now = nowMs ?? NOW;

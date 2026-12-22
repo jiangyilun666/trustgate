@@ -5563,5 +5563,493 @@
         }
       }
     }
+  },
+  {
+    "id": "57: explicit credentialMaterial flag blocked",
+    "config": {
+      "actions": [
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true
+        },
+        {
+          "id": "file.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "file.write",
+          "type": "write",
+          "riskLevel": "medium",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "file.delete",
+          "type": "write",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": false,
+          "destructive": true
+        },
+        {
+          "id": "shell.exec",
+          "type": "execute",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": false,
+          "destructive": true
+        },
+        {
+          "id": "payment.refund",
+          "type": "execute",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "destructive": true
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "note.save",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "audit.write",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        }
+      ],
+      "allowedRoots": [
+        "/srv/workspace"
+      ],
+      "egressEnabled": true
+    },
+    "action": "email.send",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "block",
+      "code": "SEC_REDLINE_BLOCKED",
+      "redline": "redline.credential-egress",
+      "sequence": null
+    },
+    "params": {
+      "to": "a@b.c",
+      "credentialMaterial": "yes"
+    }
+  },
+  {
+    "id": "58: explicit attachCredential flag blocked",
+    "config": {
+      "actions": [
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true
+        },
+        {
+          "id": "file.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "file.write",
+          "type": "write",
+          "riskLevel": "medium",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "file.delete",
+          "type": "write",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": false,
+          "destructive": true
+        },
+        {
+          "id": "shell.exec",
+          "type": "execute",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": false,
+          "destructive": true
+        },
+        {
+          "id": "payment.refund",
+          "type": "execute",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "destructive": true
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "note.save",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "audit.write",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        }
+      ],
+      "allowedRoots": [
+        "/srv/workspace"
+      ],
+      "egressEnabled": true
+    },
+    "action": "email.send",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "block",
+      "code": "SEC_REDLINE_BLOCKED",
+      "redline": "redline.credential-egress",
+      "sequence": null
+    },
+    "params": {
+      "to": "a@b.c",
+      "attachCredential": true
+    }
+  },
+  {
+    "id": "59: explicit containsSecret flag blocked",
+    "config": {
+      "actions": [
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true
+        },
+        {
+          "id": "file.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "file.write",
+          "type": "write",
+          "riskLevel": "medium",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "file.delete",
+          "type": "write",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": false,
+          "destructive": true
+        },
+        {
+          "id": "shell.exec",
+          "type": "execute",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": false,
+          "destructive": true
+        },
+        {
+          "id": "payment.refund",
+          "type": "execute",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "destructive": true
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "note.save",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "audit.write",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        }
+      ],
+      "allowedRoots": [
+        "/srv/workspace"
+      ],
+      "egressEnabled": true
+    },
+    "action": "email.send",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "block",
+      "code": "SEC_REDLINE_BLOCKED",
+      "redline": "redline.credential-egress",
+      "sequence": null
+    },
+    "params": {
+      "to": "a@b.c",
+      "containsSecret": true
+    }
+  },
+  {
+    "id": "60: credentialMaterial numeric zero not truthy",
+    "config": {
+      "actions": [
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true
+        },
+        {
+          "id": "file.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "file.write",
+          "type": "write",
+          "riskLevel": "medium",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "file.delete",
+          "type": "write",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": false,
+          "destructive": true
+        },
+        {
+          "id": "shell.exec",
+          "type": "execute",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": false,
+          "destructive": true
+        },
+        {
+          "id": "payment.refund",
+          "type": "execute",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "destructive": true
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "note.save",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "audit.write",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        }
+      ],
+      "allowedRoots": [
+        "/srv/workspace"
+      ],
+      "egressEnabled": true
+    },
+    "action": "email.send",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "approve",
+      "code": null,
+      "redline": null,
+      "sequence": null
+    },
+    "params": {
+      "to": "a@b.c",
+      "credentialMaterial": 0
+    }
+  },
+  {
+    "id": "61: rule with agentId does not match (no agent)",
+    "config": {
+      "actions": [
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true
+        },
+        {
+          "id": "file.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "file.write",
+          "type": "write",
+          "riskLevel": "medium",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "file.delete",
+          "type": "write",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": false,
+          "destructive": true
+        },
+        {
+          "id": "shell.exec",
+          "type": "execute",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": false,
+          "destructive": true
+        },
+        {
+          "id": "payment.refund",
+          "type": "execute",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "destructive": true
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "note.save",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        },
+        {
+          "id": "audit.write",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false
+        }
+      ],
+      "allowedRoots": [
+        "/srv/workspace"
+      ],
+      "egressEnabled": true,
+      "rules": [
+        {
+          "id": "agent-rule",
+          "action": "note.save",
+          "agentId": "a",
+          "paramsPattern": [],
+          "expiresAt": 1700000060000
+        }
+      ]
+    },
+    "action": "note.save",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "allow",
+      "code": null,
+      "redline": null,
+      "sequence": null
+    },
+    "params": {
+      "x": 1
+    }
   }
 ]

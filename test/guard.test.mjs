@@ -240,3 +240,36 @@ test('policy-derived guard mode (--guard): one policy snapshot, verifier re-deri
     try { rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }
   }
 });
+
+test('verified guard layer cannot loosen TrustGate L4 taint or e-stop: base deny always wins, guard verdict still recorded', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'trustgate-guard-base-deny-'));
+  const gw = startGateway(tmp, ['--guard']);
+  try {
+    await init(gw);
+    const contacts = await gw.tool('contacts.read', { scope: 'work' });
+    assert.equal(contacts.error, undefined);
+    // TrustGate L4 blocks read-then-egress; guard would say approve, but base deny wins.
+    const email = await gw.tool('email.send', { to: 'alice@example.com', subject: 's', body: 'b' });
+    assert.deepEqual([email.error.data.code, email.error.data.layer, email.error.data.guard.verdict], ['SEC_SEQUENCE_BLOCKED', 4, 'approve']);
+    writeFileSync(gw.paths.stop, 'stop\n');
+    const read = await gw.tool('filesystem.read', { path: 'notes/weekly.md' });
+    assert.deepEqual([read.error.data.code, read.error.data.layer, read.error.data.guard.verdict], ['E_STOP', 1, 'allow']);
+    rmSync(gw.paths.stop, { force: true });
+    await gw.close();
+    const evidence = JSON.parse(readFileSync(gw.paths.evidence, 'utf8'));
+    assert.equal(evidence.guard.source, 'policy');
+    assert.deepEqual(evidence.receipts.map((r) => [r.code, r.layer, r.guard.verdict]), [
+      ['ALLOW', 6, 'allow'], ['SEC_SEQUENCE_BLOCKED', 4, 'approve'], ['E_STOP', 1, 'allow'],
+    ]);
+    const verified = await verifyEvidence(evidence, { publicKey: issuerPub.publicKey, requireSignature: true });
+    assert.equal(verified.ok, true, JSON.stringify(verified.errors));
+    assert.equal(verified.checks.guard, true);
+    const pyFile = join(tmp, 'evidence.json');
+    writeFileSync(pyFile, JSON.stringify(evidence));
+    const py = pyVerify(pyFile);
+    assert.equal(py.ok, true, JSON.stringify(py.errors));
+    assert.equal(py.checks.guard, true);
+  } finally {
+    try { rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+});
