@@ -49,3 +49,12 @@ This is a working threat model for a reference implementation. It is not a secur
    pinned issuer key signed it.
 5. Anchor `chainHead` or the whole bundle externally (ticket, git commit, transparency log) if you need to detect
    suffix truncation of an unsigned/old bundle.
+
+## Verified guard layer (0.2.0)
+
+- Assets: the integrity of the guard binding/attestation and the correctness of the composed decision.
+- Trusted computing base: TrustGate's gateway/engine, the vendored omni-guard 0.4.0 kernel (commit pinned in `vendor/omni-guard/VENDORED.md`), the pinned verification report digest, and the issuer key for evidence signatures.
+- What the guard layer adds: an independent deny-by-default/redline/approval-escalation decision over the same call arguments. It can only block or escalate relative to TrustGate's six layers; it cannot raise `allow` from a base deny.
+- Limits: guard config and TrustGate policy are independent inputs; the layer does not map TrustGate taints into the guard's value-taint tracker; guard evaluation is pure and does not execute tools; Python verifier does not re-run the JS kernel; bounded verification is not a proof for arbitrary guard configs or MCP servers; guard mode requires a local vendored kernel and is not a remote attestation of another process.
+- Failure handling: missing/invalid attestation or guard config fails closed at gateway startup; replay mismatches fail verification; guard errors during a call are reported as `TRUSTGATE_ERROR` (E_EVALUATE) without forwarding.
+

@@ -13,6 +13,14 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+
+GUARD_ATTESTATION_PIN = {
+    "format": "omni-guard.binding/v1",
+    "version": "0.4.0",
+    "contentDigest": "36bbdbb5f0cc85d16cf350def366d850b956ae711818369a132c06f8798c569f",
+    "bounded": True,
+    "overallOk": True,
+}
 import json
 import re
 import sys
@@ -271,6 +279,45 @@ def evaluate(policy: dict, *, tool: str, args, params_fingerprint: str, digest: 
             "reason": "approved by a trusted approver and allowed by policy" if used else "allowed by policy", "approval": used}
 
 
+def apply_guard_verdict(base: dict, guard_recorded, policy: dict, *, tool: str, params_fingerprint: str,
+                         digest: str, approvals: list, now_unix: float) -> dict:
+    """Compose a RECORDED omni-guard verdict with the TrustGate base decision.
+
+    The guard verdict is authenticated by the signed evidence and its binding is
+    checked; this Python verifier does not re-execute the JavaScript kernel. The
+    Node (and browser) verifier re-evaluates the vendored kernel and compares
+    the recorded verdict, so this keeps Python on the same decision algebra
+    while documenting one honest limit.
+    """
+    if not isinstance(guard_recorded, dict) or not guard_recorded:
+        return base
+    if not isinstance(base, dict) or base.get("decision") == "deny":
+        return base
+    verdict = guard_recorded.get("verdict")
+    if verdict == "block":
+        hit = guard_recorded.get("redline") or guard_recorded.get("sequence") or guard_recorded.get("code") or "redline"
+        return {"decision": "deny", "code": "GUARD_BLOCKED", "layer": 3,
+                "reason": f"omni-guard blocked this call ({hit})"}
+    if verdict in ("approve", "confirm") and base.get("decision") == "allow":
+        approval_id = compute_approval_id(tool, params_fingerprint, digest)
+        matches = [a for a in (approvals or []) if isinstance(a, dict) and a.get("approvalId") == approval_id
+                   and approval_eligible(a, now_unix)]
+        rec = matches[-1] if matches else None
+        if rec is not None:
+            chk = verify_approval(policy, rec, tool, params_fingerprint, digest, now_unix)
+            if chk.get("ok"):
+                return {"decision": "allow", "code": "ALLOW", "layer": 6,
+                        "reason": "approved by a trusted approver and required by omni-guard",
+                        "approval": {"approvalId": approval_id, "approver": rec.get("approver"),
+                                     "issuedAt": rec.get("issuedAt"), "expiresAt": rec.get("expiresAt")},
+                        "guardEscalated": True}
+        return {"decision": "approval_required", "code": "APPROVAL_REQUIRED", "layer": 5,
+                "approvalId": approval_id,
+                "reason": "omni-guard requires an explicit approval bound to the exact arguments",
+                "guardEscalated": True}
+    return base
+
+
 def next_taints(taints: list[str], policy: dict, tool: str, decision: dict) -> list[str]:
     if decision.get("decision") != "allow":
         return taints
@@ -288,7 +335,7 @@ def next_taints(taints: list[str], policy: dict, tool: str, decision: dict) -> l
 
 def verify_evidence(bundle, public_key: str | None = None, require_signature: bool = True) -> dict:
     errors: list[dict] = []
-    checks = {"format": False, "policyDigest": False, "signature": None, "chain": False, "fingerprints": False, "approvals": False, "replay": False, "counts": False}
+    checks = {"format": False, "policyDigest": False, "signature": None, "chain": False, "fingerprints": False, "approvals": False, "replay": False, "counts": False, "guard": None}
     replay: list[dict] = []
 
     def add(code: str, message: str, seq: int | None = None):
@@ -319,6 +366,31 @@ def verify_evidence(bundle, public_key: str | None = None, require_signature: bo
         checks["policyDigest"] = True
     elif digest:
         add("E_POLICY_DIGEST", "bundle.policy.digest does not match sha256(canonical(bundle.policy.raw))")
+
+    guard_block = bundle.get("guard")
+    if guard_block is not None:
+        checks["guard"] = False
+        if not isinstance(guard_block, dict) or guard_block.get("format") != GUARD_ATTESTATION_PIN["format"]:
+            add("E_GUARD_FORMAT", "guard binding must use format omni-guard.binding/v1")
+        elif guard_block.get("version") != GUARD_ATTESTATION_PIN["version"]:
+            add("E_GUARD_VERSION", f'guard kernel version {guard_block.get("version")} does not match the pinned {GUARD_ATTESTATION_PIN["version"]}')
+        else:
+            cfg = guard_block.get("config")
+            try:
+                config_digest = sha256_hex(canonical(cfg))
+            except Exception as exc:
+                config_digest = None
+                add("E_GUARD_CONFIG", f"guard config is not canonicalizable: {exc}")
+            if config_digest != guard_block.get("configDigest"):
+                add("E_GUARD_CONFIG", "guard config does not match guard.configDigest")
+            att = guard_block.get("attestation") if isinstance(guard_block.get("attestation"), dict) else {}
+            if att.get("contentDigest") != GUARD_ATTESTATION_PIN["contentDigest"]:
+                add("E_GUARD_ATTESTATION", "guard attestation digest does not match the pinned bounded verification report")
+            if att.get("bounded") is not True or att.get("overallOk") is not True:
+                add("E_GUARD_ATTESTATION", "guard attestation is not bounded+ok")
+            if config_digest == guard_block.get("configDigest") and att.get("contentDigest") == GUARD_ATTESTATION_PIN["contentDigest"] \
+                    and att.get("bounded") is True and att.get("overallOk") is True:
+                checks["guard"] = True
 
     sig = bundle.get("signature")
     if isinstance(sig, dict):
@@ -432,6 +504,18 @@ def verify_evidence(bundle, public_key: str | None = None, require_signature: bo
                 replay_ok = False
                 add("E_REPLAY_ERROR", f"call {i + 1}: replay failed: {exc}", i + 1)
                 break
+            recorded_guard = r.get("guard") if isinstance(r.get("guard"), dict) else None
+            if guard_block is not None:
+                if recorded_guard is None:
+                    replay_ok = False
+                    add("E_GUARD_REPLAY", f"call {i + 1}: guard binding is present but the receipt has no guard verdict", i + 1)
+                else:
+                    d = apply_guard_verdict(d, recorded_guard, policy, tool=str(c.get("tool", "")),
+                                            params_fingerprint=str(c.get("paramsFingerprint", "")), digest=digest,
+                                            approvals=approvals_used, now_unix=now_unix)
+            elif recorded_guard is not None:
+                replay_ok = False
+                add("E_GUARD_REPLAY", f"call {i + 1}: receipt carries a guard verdict but the bundle has no guard binding", i + 1)
             rec_approval = (d.get("approval") or {}).get("approvalId") if isinstance(d.get("approval"), dict) else None
             rec_request = d.get("approvalId") or rec_approval
             match = (d.get("decision") == r.get("decision") and d.get("code") == r.get("code") and d.get("layer") == r.get("layer")
@@ -496,6 +580,8 @@ def main(argv: list[str] | None = None) -> int:
 
     labels = [("format", "format"), ("policyDigest", "policy snapshot digest"), ("signature", "signature"), ("chain", "receipt hash chain"),
               ("fingerprints", "call fingerprints"), ("approvals", "approval records"), ("replay", "decision replay"), ("counts", "counts")]
+    if bundle.get("guard") is not None:
+        labels.append(("guard", "omni-guard binding (attestation + recorded composition; kernel replay is Node/browser)"))
     print("TrustGate evidence verification (Python, independent)")
     print(f"  evidence : {a.evidence}")
     print(f"  policy   : {(bundle.get('policy') or {}).get('name', '?')} · {str((bundle.get('policy') or {}).get('digest', ''))[:16]}…")

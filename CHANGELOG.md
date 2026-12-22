@@ -1,3 +1,11 @@
+## 0.2.0 — 2026-12-22
+
+- **Verified guard layer (`--guard-config`)**: optional fail-closed omni-guard 0.4.0 layer over `tools/call`. Guard can block (`GUARD_BLOCKED`, layer 3), escalate a base allow to `APPROVAL_REQUIRED` (honouring a valid signed approval), or leave the base decision unchanged; base deny always wins. `evidence.guard` binds the guard config digest and the pinned bounded-verification attestation (`contentDigest 36bbdbb5…`); `receipt.guard` is hash-chained and signed. Node/browser verifier re-executes the vendored guard kernel; Python checks the binding/attestation and composes the recorded verdict (documented limit).
+- **Vendored kernel**: compiled omni-guard 0.4.0 kernel under `vendor/omni-guard/` (source commit `d8ac5c7`, license Apache-2.0, provenance in `VENDORED.md`), pinned in `src/guard-attestation.mjs`.
+- **Demo**: `demo/run-demo.mjs` now runs with `policies/verified-agent.guard.json`; the 11 demo decisions are unchanged, evidence gains guard verdicts, and both Node and Python verify the new fields. New `test/guard.test.mjs` covers normal layer, guard-only veto, escalation + approval, tamper rejection and Python agreement.
+- **Docs**: README verified-guard section & limits, SPEC §15, THREAT-MODEL guard section, site rebuild (browser verifier re-evaluates the guard kernel too; `_site` includes vendor modules).
+- Tests: 24 → 27; version 0.2.0. **Honest limit unchanged**: omni-guard's verification is bounded over its declared finite domain, not a universal proof; Python does not re-execute the JS kernel.
+
 # Changelog
 
 ## Unreleased — real-client validation & real-tool policies

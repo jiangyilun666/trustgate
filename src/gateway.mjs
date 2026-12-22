@@ -6,13 +6,16 @@
 // evaluated BEFORE the request is forwarded. Denied / approval-required calls never reach the
 // server. Every call yields a receipt (hash-chained) and, with a key, a signed evidence bundle.
 import { spawn } from 'node:child_process';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { canonical } from './canonical.mjs';
 import { sha256Hex, ed25519Sign } from './crypto.mjs';
 import { keyIdFor } from './crypto.mjs';
 import {
   evaluate, policyDigest, computeFingerprint, nextTaints, validatePolicy, CODES,
+  applyGuardVerdict, summarizeGuardDecision,
 } from './engine.mjs';
+import { createGuard } from '../vendor/omni-guard/guard.js';
+import { OMNI_GUARD_VERSION } from '../vendor/omni-guard/version.js';
 import { maskArguments, DEFAULT_MASK_KEYS } from './mask.mjs';
 import { loadPrivateKey } from './keys.mjs';
 import { ensureParent, appendJsonl, readApprovals, readPending, writeJsonAtomic } from './store.mjs';
@@ -20,6 +23,21 @@ import { EVIDENCE_FORMAT, GENESIS_HASH } from './verify.mjs';
 
 const DENY_JSONRPC_CODE = -32050;
 const ERROR_JSONRPC_CODE = -32051;
+const GUARD_ATTESTATION = (() => {
+  try {
+    const report = JSON.parse(readFileSync(new URL('../vendor/omni-guard/verification-report.json', import.meta.url), 'utf8'));
+    if (!report || report.tool?.name !== 'omni-guard' || typeof report.contentDigest !== 'string') return null;
+    return {
+      contentDigest: report.contentDigest,
+      bounded: report.summary?.bounded === true,
+      overallOk: report.summary?.ok === true,
+      checkedStates: report.summary?.policyStatesChecked ?? null,
+      policyProperties: `${report.summary?.policyPropertiesHolding ?? '?'}/${report.summary?.policyPropertiesTotal ?? '?'}`,
+      approvalInvariants: `${report.summary?.approvalInvariantsHolding ?? '?'}/${report.summary?.approvalInvariantsTotal ?? '?'}`,
+      negativeControls: `${report.summary?.approvalNegativeControlsCaught ?? '?'}/${report.summary?.approvalNegativeControlsTotal ?? '?'}`,
+    };
+  } catch { return null; }
+})();
 
 function randomHex(bytes) {
   const u8 = new Uint8Array(bytes);
@@ -57,6 +75,28 @@ export async function runGateway(opts) {
   let writeChain = Promise.resolve();
   let finalWritten = false;
 
+  // Optional verified-guard layer (omni-guard 0.4.0 vendored kernel). It is an
+  // additional fail-closed gate; TrustGate's own six layers still run. When no
+  // guard config is supplied, behaviour and evidence shape are unchanged.
+  const guard = opts.guardConfig ? createGuard(opts.guardConfig) : null;
+  let guardMeta = null;
+  if (guard) {
+    if (!GUARD_ATTESTATION || !GUARD_ATTESTATION.bounded || !GUARD_ATTESTATION.overallOk) {
+      throw new Error('omni-guard verification report is missing or not ok; refusing --guard-config');
+    }
+    guardMeta = {
+      format: 'omni-guard.binding/v1',
+      version: OMNI_GUARD_VERSION,
+      config: opts.guardConfig,
+      configDigest: await sha256Hex(canonical(opts.guardConfig)),
+      attestation: {
+        contentDigest: GUARD_ATTESTATION.contentDigest,
+        bounded: GUARD_ATTESTATION.bounded,
+        overallOk: GUARD_ATTESTATION.overallOk,
+      },
+    };
+  }
+
   const sessionId = randomHex(16);
   const startedAt = new Date().toISOString();
   const evidence = {
@@ -73,6 +113,7 @@ export async function runGateway(opts) {
     chainHead: GENESIS_HASH,
     signature: null,
   };
+  if (guardMeta) evidence.guard = guardMeta;
 
   function countDecisions() {
     const counts = { calls: evidence.receipts.length, allow: 0, deny: 0, approvalRequired: 0 };
@@ -124,7 +165,7 @@ export async function runGateway(opts) {
   function forwardToServer(raw) {
     try { child.stdin.write(raw.replace(/\r$/, '') + '\n'); } catch { /* server went away */ }
   }
-  function denyResponse(msg, decision, fingerprint) {
+  function denyResponse(msg, decision, fingerprint, guardSummary) {
     const data = {
       gateway: 'trustgate',
       code: decision.code,
@@ -135,6 +176,7 @@ export async function runGateway(opts) {
       paramsFingerprint: fingerprint,
       policyDigest: digest,
     };
+    if (guardSummary) data.guard = guardSummary;
     if (decision.approvalId) {
       data.approvalId = decision.approvalId;
       data.requestId = decision.approvalId;
@@ -164,11 +206,20 @@ export async function runGateway(opts) {
     const approvals = readApprovals(opts.approvalsFile);
 
     let decision;
+    let guardSummary = null;
     try {
       decision = await evaluate(policy, {
         tool, args: callArgs, paramsFingerprint: fingerprint, policyDigest: digest,
         taints, killSwitch, approvals, nowUnix,
       });
+      if (guard) {
+        const guardDecision = guard.evaluate(tool, callArgs);
+        guardSummary = summarizeGuardDecision(guardDecision);
+        decision = await applyGuardVerdict({
+          base: decision, guardDecision, tool, paramsFingerprint: fingerprint,
+          digest, policy, approvals, nowUnix,
+        });
+      }
     } catch (e) {
       sendToClient({ jsonrpc: '2.0', id: msg.id === undefined ? null : msg.id, error: { code: ERROR_JSONRPC_CODE, message: 'TRUSTGATE_ERROR', data: { gateway: 'trustgate', code: 'E_EVALUATE', reason: e.message } } });
       return;
@@ -182,6 +233,7 @@ export async function runGateway(opts) {
       requestId: decision.approval ? decision.approval.approvalId : (decision.approvalId || null),
       approver: decision.approval ? decision.approval.approver : null,
       policyDigest: digest,
+      ...(guard ? { guard: guardSummary } : {}),
       prevHash: chainHead,
     };
     receipt.hash = await sha256Hex(canonical(receipt));
@@ -229,8 +281,8 @@ export async function runGateway(opts) {
       log(`#${seq} ALLOW ${tool} (layer ${decision.layer}${decision.approval ? ', approval ' + decision.approval.approvalId : ''})`);
       forwardToServer(raw);
     } else {
-      log(`#${seq} ${decision.code} ${tool} (layer ${decision.layer}) — not forwarded`);
-      sendToClient(denyResponse(msg, decision, fingerprint));
+      log(`#${seq} ${decision.code} ${tool} (layer ${decision.layer}) — not forwarded${guardSummary ? ` (guard ${guardSummary.verdict}${guardSummary.redline ? `:${guardSummary.redline}` : ''}${guardSummary.sequence ? `:${guardSummary.sequence}` : ''})` : ''}`);
+      sendToClient(denyResponse(msg, decision, fingerprint, guardSummary));
     }
   }
 

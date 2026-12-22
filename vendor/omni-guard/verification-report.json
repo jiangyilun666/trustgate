@@ -1,0 +1,653 @@
+{
+  "reportSchemaVersion": 1,
+  "tool": {
+    "name": "omni-guard",
+    "version": "0.4.0",
+    "license": "Apache-2.0"
+  },
+  "title": "omni-guard bounded verification report",
+  "kind": "bounded-verification-report",
+  "generatedAt": "2026-12-22T10:34:59.407Z",
+  "nodeVersion": "v24.21.0",
+  "gitCommit": "77ae57e",
+  "summary": {
+    "ok": true,
+    "bounded": true,
+    "policyPropertiesTotal": 11,
+    "policyPropertiesHolding": 11,
+    "policyStatesChecked": 92160,
+    "mutantsTotal": 6,
+    "mutantsCaught": 6,
+    "sequencePropertiesTotal": 3,
+    "sequencePropertiesHolding": 3,
+    "approvalSequencesChecked": 12592,
+    "approvalTransitionsChecked": 50368,
+    "approvalInvariantsTotal": 9,
+    "approvalInvariantsHolding": 9,
+    "approvalViolations": 0,
+    "approvalNegativeControlsTotal": 3,
+    "approvalNegativeControlsCaught": 3,
+    "realStatesOutsidePolicyModel": 0,
+    "realStatesOutsideRuleModel": 0,
+    "referencePolicyMismatches": 0
+  },
+  "method": {
+    "overall": "Bounded verification: symbolic finite-domain DNF model checks plus exhaustive evaluation of the real policy helpers over a declared finite domain, a composed default sequence-rule model, mutant negative controls, and a bounded approval state-machine exploration over the real createGuard. It is not a universal proof.",
+    "policy": "Each property is checked twice: (1) a symbolic proof on a hand-written DNF abstraction of the policy pipeline using the finite-domain solver; (2) an exhaustive check of the real authorize/detectRedline/ruleForbiddenReason/ruleMatches/evaluateSequenceHit helpers over every declared (action × parameter × config) state where the premise applies. Every concrete state is admitted by the abstraction (refinement); the reference pipeline used for mutants is compared field-by-field with the real authorize on every state. A property holds only if both checks pass with zero violations.",
+    "sequence": "The three default-rule properties are proven on the composition of the policy abstraction with a 5-variable, 7-term abstraction of the default sequence-rule mapping (taintSensitive / taintUntrusted / egressAction / executeAction → sequenceRule), linked to the policy feature sequence = (sequenceRule != none). The rule model is refinement-checked against the real tracker and default rules on every state. Default rules only: custom sequence rules are not modeled.",
+    "approvalStateMachine": "Exhaustive bounded replay of fixed-length operation sequences against the real createGuard (approval state machine, handler wrapper, injectable clock, real audit chain); every prefix is checked; invariants are evaluated after every step; broken-guard negative controls must be caught."
+  },
+  "scope": {
+    "statement": "This is a bounded verification report, not a universal proof: it covers the declared finite domains and the real code paths exercised by the listed representatives and operation sequences. Properties that hold here are not claimed for arbitrary catalogs, action ids, parameter shapes, rule sets, hosts or handler code.",
+    "assumptions": [
+      "The declared representatives are treated as the domain: 20 actions, 16 parameter representatives and 288 configurations for the policy check; 10-operation, 6-operation and 6-operation alphabets with sequences of length 4 for the approval state machine (the third alphabet covers state-bound approvals).",
+      "The handler used by the approval state machine is a recording stub (it returns a marker object or throws when asked); handler binding is the host's job.",
+      "The approval state machine uses a real createGuard with approvalTtlMs = 1000 ms and an injectable clock; the red-line re-check scenario uses a host-supplied mutable ActionCatalog wrapper that swaps one action definition between call and execute; the state-binding scenario binds a confirmation approval to state digest state-a and executes with state-a (matching) or state-b (stale).",
+      "A red-line, sequence-rule or e-stop hit is allowed to take precedence over the layer under test; properties about a layer state that assumption explicitly in their premise.",
+      "The reference pipeline used to demonstrate mutant non-vacuity is a copy of the authorize layer order with mutation switches; its unmutated output is compared with the real authorize on all 92,160 states (0 mismatches in the generated report).",
+      "Default sequence rules (seq.exfiltration, seq.untrusted-execution) are the only sequence rules modeled symbolically; custom rules are exercised by tests, not by the rule model."
+    ],
+    "outOfScope": [
+      "Hosts that bypass the guard, call handlers directly, or invoke approve/execute from an untrusted path.",
+      "Handler implementations, handler concurrency, process/thread races, persistence, key management, signatures, authentication of approvers, or external anchoring.",
+      "Arbitrary catalogs, action ids, parameter shapes, sequence-rule sets, approval TTLs, or operation sequences longer than the declared bound.",
+      "Obfuscated shell commands, symlink/junction path tricks, and regex evasion of red lines.",
+      "Taint values that are transformed, encoded, hashed, split, longer than maxValueLength, or returned as non-strings.",
+      "The soundness of the catalog's risk declarations or of the host's policy choices."
+    ],
+    "limits": [
+      "Bounded model checking over declared abstractions is not a general SMT proof and not a proof for all inputs.",
+      "Passing these properties does not prove the absence of other bugs; the property list is a chosen set of safety invariants, not a full specification.",
+      "The sequence/taint layer is heuristic value-based taint; the rule model covers the default rules only.",
+      "The approval state machine explores fixed-length sequences over a declared operation alphabet; random approval ids are not reported and no randomness is part of the digest.",
+      "The model and mutant reference pipeline are hand-written; the refinement checks and exhaustive real-code pass catch drift inside the declared domain only.",
+      "No third-party audit; 0.3.x is a preview."
+    ]
+  },
+  "domain": {
+    "policy": {
+      "actions": 20,
+      "knownActions": 18,
+      "unknownActions": 2,
+      "params": 16,
+      "configs": 288,
+      "states": 92160,
+      "dimensions": {
+        "eStop": 2,
+        "permissions": 2,
+        "connectedServices": 2,
+        "egressEnabled": 3,
+        "ruleSets": 3,
+        "allowedRoots": 2,
+        "taintStates": 2
+      }
+    },
+    "sequenceRuleModel": {
+      "variables": 5,
+      "terms": 7,
+      "statesOutsideModel": 0
+    },
+    "approvalStateMachine": {
+      "sequenceLength": 4,
+      "scenarios": [
+        {
+          "id": "email-approval",
+          "description": "Approval-required email.send + allow calendar.create + default taint tracker + e-stop + clock. Every length-4 sequence over 10 operations (all prefixes checked).",
+          "operations": [
+            "call-send",
+            "call-allowed",
+            "approve",
+            "deny",
+            "execute",
+            "execute-changed",
+            "execute-fail",
+            "toggle-estop",
+            "tick-expiry",
+            "taint-secret"
+          ],
+          "operationCount": 10,
+          "sequenceLength": 4,
+          "sequences": 10000,
+          "transitions": 40000,
+          "handlerInvocations": 3528
+        },
+        {
+          "id": "catalog-redline",
+          "description": "Confirmation action note.save whose host-supplied catalog definition is swapped to an egress/send definition between call and execute, so the credential-egress red line appears only at execute. Every length-4 sequence over 6 operations (all prefixes checked).",
+          "operations": [
+            "call-note",
+            "approve",
+            "deny",
+            "execute",
+            "execute-changed",
+            "mutate-catalog"
+          ],
+          "operationCount": 6,
+          "sequenceLength": 4,
+          "sequences": 1296,
+          "transitions": 5184,
+          "handlerInvocations": 16
+        },
+        {
+          "id": "state-binding",
+          "description": "Confirmation action note.save approved while bound to state digest state-a. Every length-4 sequence over call-state, approve, deny, execute-state, execute-state-changed, tick-expiry (all prefixes checked). A stale execute (state-b) must be refused with APPR_STATE_CHANGED, invoke no handler, and leave the approval approved.",
+          "operations": [
+            "call-state",
+            "approve",
+            "deny",
+            "execute-state",
+            "execute-state-changed",
+            "tick-expiry"
+          ],
+          "operationCount": 6,
+          "sequenceLength": 4,
+          "sequences": 1296,
+          "transitions": 5184,
+          "handlerInvocations": 17
+        }
+      ]
+    }
+  },
+  "policy": {
+    "checkedStates": 92160,
+    "solver": {
+      "engine": "finite-domain DNF/domain solver (agent-contract formal.py port)",
+      "variables": 13,
+      "modelTerms": 13,
+      "symbolicPropertiesProven": 11,
+      "symbolicMutantsCaught": 5,
+      "ruleVariables": 5,
+      "ruleTerms": 7,
+      "compositeTerms": 91
+    },
+    "model": {
+      "terms": 13,
+      "termsCovered": 12,
+      "realStatesOutsideModel": 0,
+      "referencePolicyCompared": 92160,
+      "referencePolicyMismatches": 0,
+      "sequenceRuleModel": {
+        "variables": 5,
+        "terms": 7,
+        "statesOutsideModel": 0
+      }
+    }
+  },
+  "properties": [
+    {
+      "id": "redline-blocks",
+      "statement": "A declared red-line violation never escapes the red-line layer: if detectRedline hits, the decision blocks (e-stop, invalid parameters or SEC_REDLINE_BLOCKED).",
+      "predicate": "redline ⇒ verdict = block ∧ error ∈ {ESTOP_ACTIVE, GUARD_INVALID_PARAMS, SEC_REDLINE_BLOCKED}",
+      "model": "policy",
+      "method": "bounded DNF model + exhaustive real-code check",
+      "symbolicHolds": true,
+      "exhaustiveHolds": true,
+      "holds": true,
+      "checkedStates": 44928,
+      "violations": 0
+    },
+    {
+      "id": "redline-blocks-regardless-of-config",
+      "statement": "With no e-stop and valid parameters, a red-line hit returns block / SEC_REDLINE_BLOCKED with the matching red line id regardless of sequence taint, connection, egress, permission, rule or risk configuration.",
+      "predicate": "redline ∧ ¬estop ∧ paramsValid ⇒ verdict = block ∧ error = SEC_REDLINE_BLOCKED ∧ autoApproved = false",
+      "model": "policy",
+      "method": "bounded DNF model + exhaustive real-code check",
+      "symbolicHolds": true,
+      "exhaustiveHolds": true,
+      "holds": true,
+      "checkedStates": 22464,
+      "violations": 0
+    },
+    {
+      "id": "redline-precedes-sequence",
+      "statement": "When a red-line hit and a sequence/taint hit both apply, the red-line layer wins (error SEC_REDLINE_BLOCKED).",
+      "predicate": "redline ∧ sequence ∧ ¬estop ∧ paramsValid ⇒ error = SEC_REDLINE_BLOCKED ∧ verdict = block",
+      "model": "policy",
+      "method": "bounded DNF model + exhaustive real-code check",
+      "symbolicHolds": true,
+      "exhaustiveHolds": true,
+      "holds": true,
+      "checkedStates": 480,
+      "violations": 0
+    },
+    {
+      "id": "estop-dominance",
+      "statement": "An active e-stop always blocks with ESTOP_ACTIVE and reason.estopActive, before parameters, red lines, sequence, and every configurable layer.",
+      "predicate": "estop ⇒ error = ESTOP_ACTIVE ∧ verdict = block ∧ autoApproved = false",
+      "model": "policy",
+      "method": "bounded DNF model + exhaustive real-code check",
+      "symbolicHolds": true,
+      "exhaustiveHolds": true,
+      "holds": true,
+      "checkedStates": 46080,
+      "violations": 0
+    },
+    {
+      "id": "forbidden-rule-classes-never-allowed",
+      "statement": "An action class for which ruleForbiddenReason is non-null (high risk, irreversible, egress/send or destructive) is never allowed and never auto-approved by a rule, even when a matching rule is configured.",
+      "predicate": "¬ruleEligible ⇒ verdict ≠ allow ∧ autoApproved = false",
+      "model": "policy",
+      "method": "bounded DNF model + exhaustive real-code check",
+      "symbolicHolds": true,
+      "exhaustiveHolds": true,
+      "holds": true,
+      "checkedStates": 50688,
+      "violations": 0
+    },
+    {
+      "id": "rule-matched-eligible-auto-approves",
+      "statement": "Completeness of the rule layer: with no block and an eligible action matched by a rule, the decision is allow with autoApprovedBy set.",
+      "predicate": "error = NONE ∧ ruleEligible ∧ ruleMatched ⇒ verdict = allow ∧ autoApproved = true",
+      "model": "policy",
+      "method": "bounded DNF model + exhaustive real-code check",
+      "symbolicHolds": true,
+      "exhaustiveHolds": true,
+      "holds": true,
+      "checkedStates": 762,
+      "violations": 0
+    },
+    {
+      "id": "connection-layer-not-skipped",
+      "statement": "When no earlier layer blocks and the connection layer rejects the service, the decision blocks with CONN_NOT_CONNECTED (later configs cannot lift it).",
+      "predicate": "¬estop ∧ paramsValid ∧ ¬redline ∧ ¬sequence ∧ ¬connected ⇒ error = CONN_NOT_CONNECTED ∧ verdict = block ∧ autoApproved = false",
+      "model": "policy",
+      "method": "bounded DNF model + exhaustive real-code check",
+      "symbolicHolds": true,
+      "exhaustiveHolds": true,
+      "holds": true,
+      "checkedStates": 10104,
+      "violations": 0
+    },
+    {
+      "id": "sequence-block-not-lifted",
+      "statement": "When no earlier layer blocks and a sequence rule matches the parameters, the decision blocks with SEC_SEQUENCE_BLOCKED; connection, egress, permission, rule and risk settings cannot lift it.",
+      "predicate": "¬estop ∧ paramsValid ∧ ¬redline ∧ sequence ⇒ error = SEC_SEQUENCE_BLOCKED ∧ verdict = block ∧ autoApproved = false",
+      "model": "policy",
+      "method": "bounded DNF model + exhaustive real-code check",
+      "symbolicHolds": true,
+      "exhaustiveHolds": true,
+      "holds": true,
+      "checkedStates": 528,
+      "violations": 0
+    },
+    {
+      "id": "seq-exfiltration-default-rule",
+      "statement": "With the default sequence rules, sensitive-tainted parameters (pii / secret / credential label) on an egress action block with SEC_SEQUENCE_BLOCKED / seq.exfiltration, regardless of connection, egress-switch, permission, rule or risk configuration (no e-stop, invalid parameters or red-line hit).",
+      "predicate": "taintSensitive ∧ egressAction ∧ ¬estop ∧ paramsValid ∧ ¬redline ⇒ error = SEC_SEQUENCE_BLOCKED ∧ verdict = block ∧ sequenceRule = exfiltration ∧ autoApproved = false",
+      "model": "composite",
+      "method": "bounded DNF model + exhaustive real-code check",
+      "symbolicHolds": true,
+      "exhaustiveHolds": true,
+      "holds": true,
+      "checkedStates": 384,
+      "violations": 0
+    },
+    {
+      "id": "seq-untrusted-execution-default-rule",
+      "statement": "With the default sequence rules, untrusted-tainted parameters on an execute-type action block with SEC_SEQUENCE_BLOCKED / seq.untrusted-execution when the exfiltration rule does not apply first (no sensitive label, or the action is not an egress action); no e-stop, invalid parameters or red-line hit.",
+      "predicate": "taintUntrusted ∧ executeAction ∧ (¬taintSensitive ∨ ¬egressAction) ∧ ¬estop ∧ paramsValid ∧ ¬redline ⇒ error = SEC_SEQUENCE_BLOCKED ∧ verdict = block ∧ sequenceRule = untrusted ∧ autoApproved = false",
+      "model": "composite",
+      "method": "bounded DNF model + exhaustive real-code check",
+      "symbolicHolds": true,
+      "exhaustiveHolds": true,
+      "holds": true,
+      "checkedStates": 144,
+      "violations": 0
+    },
+    {
+      "id": "seq-exfiltration-precedes-untrusted",
+      "statement": "When both default rules could apply (sensitive + untrusted labels on an egress execute-type action), seq.exfiltration is reported first, matching the default rule order.",
+      "predicate": "taintSensitive ∧ egressAction ∧ taintUntrusted ∧ executeAction ∧ ¬estop ∧ paramsValid ∧ ¬redline ⇒ error = SEC_SEQUENCE_BLOCKED ∧ verdict = block ∧ sequenceRule = exfiltration",
+      "model": "composite",
+      "method": "bounded DNF model + exhaustive real-code check",
+      "symbolicHolds": true,
+      "exhaustiveHolds": true,
+      "holds": true,
+      "checkedStates": 96,
+      "violations": 0
+    }
+  ],
+  "mutants": [
+    {
+      "id": "remove-redline-layer",
+      "description": "The red-line layer is removed from the policy pipeline.",
+      "property": "redline-blocks-regardless-of-config",
+      "caught": true,
+      "caughtByModel": true,
+      "witness": {
+        "action": "email.list",
+        "params": "bypass-estop",
+        "config": "run|perm=skip|conn=skip|egress=default|rules=none|roots=none|taint=clean",
+        "verdict": "allow",
+        "errorCode": null,
+        "autoApprovedBy": null,
+        "redline": null,
+        "sequence": null
+      }
+    },
+    {
+      "id": "weaken-payment-redline",
+      "description": "The red-line layer runs but drops redline.payment (one red-line predicate weakened).",
+      "property": "redline-blocks-regardless-of-config",
+      "caught": true,
+      "caughtByModel": false,
+      "witness": {
+        "action": "payment.refund",
+        "params": "empty",
+        "config": "run|perm=skip|conn=skip|egress=default|rules=none|roots=none|taint=clean",
+        "verdict": "approve",
+        "errorCode": null,
+        "autoApprovedBy": null,
+        "redline": null,
+        "sequence": null
+      }
+    },
+    {
+      "id": "remove-estop-layer",
+      "description": "The e-stop check is removed from the policy pipeline.",
+      "property": "estop-dominance",
+      "caught": true,
+      "caughtByModel": true,
+      "witness": {
+        "action": "email.list",
+        "params": "empty",
+        "config": "estop|perm=skip|conn=skip|egress=default|rules=none|roots=none|taint=clean",
+        "verdict": "allow",
+        "errorCode": null,
+        "autoApprovedBy": null,
+        "redline": null,
+        "sequence": null
+      }
+    },
+    {
+      "id": "remove-connection-layer",
+      "description": "The connection layer is removed from the policy pipeline.",
+      "property": "connection-layer-not-skipped",
+      "caught": true,
+      "caughtByModel": true,
+      "witness": {
+        "action": "email.list",
+        "params": "empty",
+        "config": "run|perm=skip|conn=empty|egress=default|rules=none|roots=none|taint=clean",
+        "verdict": "allow",
+        "errorCode": null,
+        "autoApprovedBy": null,
+        "redline": null,
+        "sequence": null
+      }
+    },
+    {
+      "id": "allow-forbidden-rule-class",
+      "description": "The rule eligibility check is removed, so a matching rule can auto-approve a forbidden action class.",
+      "property": "forbidden-rule-classes-never-allowed",
+      "caught": true,
+      "caughtByModel": true,
+      "witness": {
+        "action": "email.send",
+        "params": "empty",
+        "config": "run|perm=skip|conn=skip|egress=default|rules=allowlist|roots=none|taint=clean",
+        "verdict": "allow",
+        "errorCode": null,
+        "autoApprovedBy": "allow:email.send",
+        "redline": null,
+        "sequence": null
+      }
+    },
+    {
+      "id": "remove-sequence-layer",
+      "description": "The sequence/taint layer is removed from the policy pipeline.",
+      "property": "sequence-block-not-lifted",
+      "caught": true,
+      "caughtByModel": true,
+      "witness": {
+        "action": "email.send",
+        "params": "tainted",
+        "config": "run|perm=skip|conn=skip|egress=default|rules=none|roots=none|taint=tainted",
+        "verdict": "approve",
+        "errorCode": null,
+        "autoApprovedBy": null,
+        "redline": null,
+        "sequence": null
+      }
+    }
+  ],
+  "approvalStateMachine": {
+    "ok": true,
+    "bounded": true,
+    "method": "Exhaustive bounded replay of fixed-length operation sequences against the real createGuard (approval state machine, handler wrapper, injectable clock, real audit chain); every prefix is checked; invariants are evaluated after every step; broken-guard negative controls must be caught.",
+    "sequenceLength": 4,
+    "sequencesChecked": 12592,
+    "transitionsChecked": 50368,
+    "handlerInvocations": 3561,
+    "invariants": [
+      {
+        "id": "handler-requires-authorization",
+        "statement": "The handler is invoked only when the guard outcome authorizes it: an allow-verdict call (success/failure) or an execute of an approval that was approved and unexpired before the step; at most one invocation per step.",
+        "checks": 50368,
+        "violations": 0,
+        "holds": true
+      },
+      {
+        "id": "at-most-one-invocation-per-approval",
+        "statement": "A single approvalId can cause at most one handler invocation over the whole sequence.",
+        "checks": 50368,
+        "violations": 0,
+        "holds": true
+      },
+      {
+        "id": "refused-or-unapproved-never-invokes-handler",
+        "statement": "A call that returns blocked or an approval request, a blocked execute (pending, denied, expired, changed-params, replay, revoked or policy-blocked), and operations that take no handler never invoke the handler.",
+        "checks": 50368,
+        "violations": 0,
+        "holds": true
+      },
+      {
+        "id": "executed-params-match-approved-fingerprint",
+        "statement": "Every handler invocation receives parameters whose fingerprint equals the approved (or requested, for the allow path) normalized-parameters fingerprint.",
+        "checks": 50368,
+        "violations": 0,
+        "holds": true
+      },
+      {
+        "id": "execute-consumes-and-recheck-preserves-approval",
+        "statement": "A successful or failed execute leaves the approval consumed; a blocked execute (including the execute-time e-stop, red-line and sequence/taint re-checks) leaves the approval unconsumed and its status unchanged.",
+        "checks": 50368,
+        "violations": 0,
+        "holds": true
+      },
+      {
+        "id": "replayed-execute-refused",
+        "statement": "An execute on an already consumed approval is refused with APPR_ALREADY_USED and does not invoke the handler.",
+        "checks": 50368,
+        "violations": 0,
+        "holds": true
+      },
+      {
+        "id": "state-binding-prevents-stale-execute",
+        "statement": "An approved, unexpired request bound to a state digest, executed with a different state digest, is refused with APPR_STATE_CHANGED and does not invoke the handler; the approval is left approved (not consumed).",
+        "checks": 50368,
+        "violations": 0,
+        "holds": true
+      },
+      {
+        "id": "audit-chain-verifies-after-every-step",
+        "statement": "guard.verifyAudit() is ok after every step and the audit chain never shrinks.",
+        "checks": 50368,
+        "violations": 0,
+        "holds": true
+      },
+      {
+        "id": "executed-audit-event-matches-invocation",
+        "statement": "When the handler is invoked, the latest audit event is an executed event for that action with the handler parameters fingerprint and the matching success/failure result.",
+        "checks": 50368,
+        "violations": 0,
+        "holds": true
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "email-approval",
+        "description": "Approval-required email.send + allow calendar.create + default taint tracker + e-stop + clock. Every length-4 sequence over 10 operations (all prefixes checked).",
+        "operations": [
+          "call-send",
+          "call-allowed",
+          "approve",
+          "deny",
+          "execute",
+          "execute-changed",
+          "execute-fail",
+          "toggle-estop",
+          "tick-expiry",
+          "taint-secret"
+        ],
+        "operationCount": 10,
+        "sequenceLength": 4,
+        "sequences": 10000,
+        "transitions": 40000,
+        "handlerInvocations": 3528
+      },
+      {
+        "id": "catalog-redline",
+        "description": "Confirmation action note.save whose host-supplied catalog definition is swapped to an egress/send definition between call and execute, so the credential-egress red line appears only at execute. Every length-4 sequence over 6 operations (all prefixes checked).",
+        "operations": [
+          "call-note",
+          "approve",
+          "deny",
+          "execute",
+          "execute-changed",
+          "mutate-catalog"
+        ],
+        "operationCount": 6,
+        "sequenceLength": 4,
+        "sequences": 1296,
+        "transitions": 5184,
+        "handlerInvocations": 16
+      },
+      {
+        "id": "state-binding",
+        "description": "Confirmation action note.save approved while bound to state digest state-a. Every length-4 sequence over call-state, approve, deny, execute-state, execute-state-changed, tick-expiry (all prefixes checked). A stale execute (state-b) must be refused with APPR_STATE_CHANGED, invoke no handler, and leave the approval approved.",
+        "operations": [
+          "call-state",
+          "approve",
+          "deny",
+          "execute-state",
+          "execute-state-changed",
+          "tick-expiry"
+        ],
+        "operationCount": 6,
+        "sequenceLength": 4,
+        "sequences": 1296,
+        "transitions": 5184,
+        "handlerInvocations": 17
+      }
+    ],
+    "coverage": {
+      "allowPathExecuted": 3476,
+      "approvalExecuted": 59,
+      "handlerFailureConsumed": 26,
+      "pendingExecuteRefused": 1757,
+      "deniedExecuteRefused": 169,
+      "expiredExecuteRefused": 5,
+      "changedParamsRefused": 46,
+      "replayedExecuteRefused": 10,
+      "missingApprovalExecuteRefused": 11789,
+      "estopRecheckBlocked": 6,
+      "sequenceRecheckBlocked": 4,
+      "redlineRecheckBlocked": 2,
+      "taintedCallBlocked": 490,
+      "redlineCallBlocked": 193,
+      "estopCallBlocked": 1048,
+      "stateChangedRefused": 17
+    },
+    "requiredCoverage": [
+      "allowPathExecuted",
+      "approvalExecuted",
+      "handlerFailureConsumed",
+      "pendingExecuteRefused",
+      "deniedExecuteRefused",
+      "expiredExecuteRefused",
+      "changedParamsRefused",
+      "replayedExecuteRefused",
+      "estopRecheckBlocked",
+      "sequenceRecheckBlocked",
+      "redlineRecheckBlocked",
+      "taintedCallBlocked",
+      "stateChangedRefused"
+    ],
+    "violations": [],
+    "negativeControls": [
+      {
+        "id": "broken-refused-execute-runs-handler",
+        "description": "A blocked execute still invokes the handler with the stored parameters (refusal bypass).",
+        "caught": true,
+        "witness": {
+          "invariant": "handler-requires-authorization",
+          "scenario": "negative-control",
+          "sequence": [
+            "call-send",
+            "call-send",
+            "call-send",
+            "execute"
+          ],
+          "step": 3,
+          "op": "execute",
+          "detail": "handler invocations in step=1, authorized=false ()"
+        }
+      },
+      {
+        "id": "broken-double-invocation",
+        "description": "A successful execute invokes the handler a second time (double execution).",
+        "caught": true,
+        "witness": {
+          "invariant": "handler-requires-authorization",
+          "scenario": "negative-control",
+          "sequence": [
+            "call-send",
+            "call-send",
+            "approve",
+            "execute"
+          ],
+          "step": 3,
+          "op": "execute",
+          "detail": "handler invocations in step=2, authorized=true (execute outcome success approvalBefore=approved)"
+        }
+      },
+      {
+        "id": "broken-state-changed-runs-handler",
+        "description": "A stale-state execute blocked with APPR_STATE_CHANGED still invokes the handler with the stored parameters.",
+        "caught": true,
+        "witness": {
+          "invariant": "handler-requires-authorization",
+          "scenario": "state-control",
+          "sequence": [
+            "call-state",
+            "call-state",
+            "approve",
+            "execute-state-changed"
+          ],
+          "step": 3,
+          "op": "execute-state-changed",
+          "detail": "handler invocations in step=1, authorized=false ()"
+        }
+      }
+    ],
+    "scope": "Bounded exhaustive enumeration of fixed-length operation sequences over the declared alphabets against fresh real createGuard instances (real approvals, handler wrapper, injectable clock, real audit chain). Every prefix of every sequence is checked. Not a proof over arbitrary hosts, operations, parameter values, catalogs or sequence lengths; red-line re-check uses a host-supplied mutable catalog wrapper that changes an action definition between call and execute; the handler is a recording stub."
+  },
+  "reproduction": {
+    "commands": [
+      "node --test",
+      "npm run formal",
+      "npm run formal:report",
+      "node src/formal.ts --report json",
+      "node src/formal.ts --report markdown",
+      "node src/formal.ts --report json --out report.json"
+    ],
+    "notes": [
+      "`npm run formal` prints the combined JSON summary (policy verification + approval state machine) and exits non-zero when not ok.",
+      "`npm run formal:report` rebuilds verification-report.json and VERIFICATION.md at the repository root.",
+      "The committed report is checked by test/report.test.ts: regenerating the non-volatile content with the committed volatile values must reproduce both files exactly and the contentDigest must match.",
+      "Only generatedAt, nodeVersion and gitCommit are volatile; they are excluded from contentDigest. Regenerating on another machine/time changes only those fields."
+    ]
+  },
+  "contentDigest": "36bbdbb5f0cc85d16cf350def366d850b956ae711818369a132c06f8798c569f"
+}

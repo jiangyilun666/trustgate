@@ -1,0 +1,12 @@
+{
+  "actions": [
+    { "id": "filesystem.read", "type": "read", "riskLevel": "low", "reversibility": "reversible", "egress": false },
+    { "id": "filesystem.write", "type": "write", "riskLevel": "high", "reversibility": "irreversible", "egress": false },
+    { "id": "contacts.read", "type": "read", "riskLevel": "low", "reversibility": "reversible", "egress": false },
+    { "id": "email.send", "type": "send", "riskLevel": "high", "reversibility": "irreversible", "egress": true },
+    { "id": "http.request", "type": "send", "riskLevel": "high", "reversibility": "irreversible", "egress": true },
+    { "id": "shell.exec", "type": "execute", "riskLevel": "high", "reversibility": "irreversible", "egress": false, "destructive": true }
+  ],
+  "allowedRoots": ["notes", "reports"],
+  "egressEnabled": true
+}

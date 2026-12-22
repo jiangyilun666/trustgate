@@ -47,7 +47,7 @@
       tool      : filesystem.write
       approver  : operator
       fingerprint: 58d6faf72f7d4631ed82f1b010d500ec87484cd205c9cac0cc14847af6d0b7ec
-      expiresAt : 2026-12-20T08:39:02.211Z (600s)
+      expiresAt : 2026-12-22T10:51:28.253Z (600s)
       ledger    : demo/out/approvals.jsonl
   retry the exact same call:
 

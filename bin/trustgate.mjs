@@ -19,7 +19,7 @@ import { readPending, appendJsonl } from '../src/store.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 const DEFAULTS = {
   audit: 'trustgate-audit.jsonl',
   evidence: 'trustgate-evidence.json',
@@ -56,7 +56,8 @@ function usage() {
   process.stdout.write(`trustgate ${VERSION} — every MCP tool call gets a decision, and every decision gets replayable evidence.
 
 USAGE
-  trustgate wrap    --policy <file> [--key <issuer.key.json>] [--issuer <name>]
+  trustgate wrap    --policy <file> [--guard-config <guard-config.json>]
+                    [--key <issuer.key.json>] [--issuer <name>]
                     [--audit f] [--evidence f] [--approvals f] [--pending f]
                     [--kill-file f] [--quiet] -- <server command...>
   trustgate verify  --evidence <file> [--public-key <issuer.pub.json>] [--allow-unsigned] [--json]
@@ -87,6 +88,14 @@ async function cmdWrap(argv) {
   const policyFile = resolve(opts.policy);
   let policyText;
   try { policyText = readFileSync(policyFile, 'utf8'); } catch (e) { process.stderr.write(`trustgate wrap: cannot read policy ${policyFile}: ${e.message}\n`); return 2; }
+  let guardConfig = null;
+  if (opts['guard-config']) {
+    const guardFile = resolve(opts['guard-config']);
+    let parsed;
+    try { parsed = JSON.parse(readFileSync(guardFile, 'utf8')); } catch (e) { process.stderr.write(`trustgate wrap: cannot read --guard-config ${guardFile}: ${e.message}\n`); return 2; }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) { process.stderr.write('trustgate wrap: --guard-config must be a JSON object (omni-guard options)\n'); return 2; }
+    guardConfig = parsed;
+  }
   await runGateway({
     policyText,
     auditFile: resolve(opts.audit || DEFAULTS.audit),
@@ -97,6 +106,7 @@ async function cmdWrap(argv) {
     keyFile: opts.key ? resolve(opts.key) : null,
     issuer: opts.issuer || 'trustgate',
     quiet: !!opts.quiet,
+    guardConfig,
     serverCmd: after,
   });
   return new Promise(() => { /* runGateway owns the process lifetime */ });
@@ -118,6 +128,7 @@ async function cmdVerify(argv) {
     ['chain', 'receipt hash chain'], ['fingerprints', 'call fingerprints'], ['approvals', 'approval records'],
     ['replay', 'decision replay'], ['counts', 'counts'],
   ];
+  if (bundle && bundle.guard) labels.push(['guard', 'omni-guard binding (attestation + replayed kernel)']);
   process.stdout.write(`TrustGate evidence verification\n`);
   process.stdout.write(`  evidence : ${opts.evidence}\n`);
   process.stdout.write(`  policy   : ${bundle?.policy?.name || '?'} · ${String(bundle?.policy?.digest || '').slice(0, 16)}…\n`);

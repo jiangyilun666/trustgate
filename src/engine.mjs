@@ -16,6 +16,7 @@ export const APPROVAL_MODES = ['auto', 'required'];
 export const LAYER = { kill: 1, catalog: 2, redline: 3, sequence: 4, approval: 5, allow: 6 };
 export const CODES = {
   allow: 'ALLOW',
+  guardBlocked: 'GUARD_BLOCKED',
   eStop: 'E_STOP',
   unknownTool: 'TOOL_NOT_ALLOWED',
   redLine: 'RED_LINE_DENIED',
@@ -257,6 +258,63 @@ export async function evaluate(policy, input) {
 }
 
 /** Taints accumulate only after an allowed call (approved calls included). */
+/** Compact, deterministic guard summary recorded in receipts and replayable from the call. */
+export function summarizeGuardDecision(d) {
+  if (!d || typeof d !== 'object') return null;
+  return {
+    verdict: typeof d.verdict === 'string' ? d.verdict : null,
+    code: typeof d.errorCode === 'string' ? d.errorCode : null,
+    redline: d.redline && typeof d.redline.id === 'string' ? d.redline.id : null,
+    sequence: d.sequence && typeof d.sequence.ruleId === 'string' ? d.sequence.ruleId : null,
+  };
+}
+
+/**
+ * Compose the optional omni-guard verdict with a TrustGate decision (guard is
+ * an additional, fail-closed layer; it can only block or require approval):
+ * - base deny wins (the earlier TrustGate layer is reported unchanged);
+ * - guard `block` turns an allow/approval into deny / GUARD_BLOCKED;
+ * - guard `approve`/`confirm` over a base `allow` requires an approval bound to
+ *   the exact args+policy; a valid signed approval for that id still allows.
+ * The same function is used by the gateway and by offline replay, so guard
+ * composition cannot drift from verification.
+ */
+export async function applyGuardVerdict({ base, guardDecision, tool, paramsFingerprint, digest, policy, approvals, nowUnix }) {
+  if (!guardDecision) return base;
+  if (!base || base.decision === 'deny') return base;
+  if (guardDecision.verdict === 'block') {
+    const hit = (guardDecision.redline && guardDecision.redline.id)
+      || (guardDecision.sequence && guardDecision.sequence.ruleId)
+      || guardDecision.errorCode
+      || 'redline';
+    return {
+      decision: 'deny', code: CODES.guardBlocked, layer: LAYER.redline,
+      reason: `omni-guard blocked this call (${hit})`, guardBlocked: hit,
+    };
+  }
+  if ((guardDecision.verdict === 'approve' || guardDecision.verdict === 'confirm') && base.decision === 'allow') {
+    const approvalId = await computeApprovalId(tool, paramsFingerprint, digest);
+    const matches = (approvals || []).filter((a) => isPlainObject(a) && a.approvalId === approvalId && approvalEligible(a, nowUnix));
+    const rec = matches.length ? matches[matches.length - 1] : null;
+    if (rec) {
+      const chk = await verifyApproval(policy, rec, { tool, paramsFingerprint, digest, nowUnix });
+      if (chk.ok) {
+        return {
+          decision: 'allow', code: CODES.allow, layer: LAYER.allow,
+          reason: 'approved by a trusted approver and required by omni-guard',
+          approval: { approvalId, approver: rec.approver, issuedAt: rec.issuedAt, expiresAt: rec.expiresAt },
+          guardEscalated: true,
+        };
+      }
+    }
+    return {
+      decision: 'approval_required', code: CODES.approvalRequired, layer: LAYER.approval, approvalId,
+      reason: 'omni-guard requires an explicit approval bound to the exact arguments', guardEscalated: true,
+    };
+  }
+  return base;
+}
+
 export function nextTaints(taints, policy, tool, decision) {
   if (!decision || decision.decision !== 'allow') return taints;
   const tags = toolTags(policy, tool);

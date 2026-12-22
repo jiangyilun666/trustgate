@@ -25,7 +25,7 @@ const STORY = {
 const CHECK_LABELS = [
   ['format', '格式 (evidence v1)'], ['policyDigest', '策略快照摘要'], ['signature', 'Ed25519 签名'],
   ['chain', '回执哈希链'], ['fingerprints', '参数指纹'], ['approvals', '审批记录'],
-  ['replay', '决定重放'], ['counts', '计数'],
+  ['replay', '决定重放'], ['counts', '计数'], ['guard', 'omni-guard 绑定'],
 ];
 
 const state = { filter: 'all', tamper: null, result: null };

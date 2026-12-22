@@ -9,7 +9,8 @@
     "fingerprints": true,
     "approvals": true,
     "replay": true,
-    "counts": true
+    "counts": true,
+    "guard": true
   },
   "replay": [
     {
@@ -229,7 +230,7 @@
     "approvalRequired": 2,
     "signed": true,
     "keyId": "sha256:0ebf3ddfb6f9c760a5bbf106709a1da532f940467eac75a1de642a46b7415abc",
-    "chainHead": "14de76f8026c1157483b2d1b1559d1697ff76d5b06a0c084f6cbe283d8f774db",
+    "chainHead": "3b96d3fb734fb28362ef52e87a68cd1e5e24f388febe70bbda808dfa090c6b0a",
     "decisions": [
       {
         "seq": 1,

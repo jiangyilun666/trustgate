@@ -4,8 +4,8 @@ window.TRUSTGATE_DEMO = {
   "format": "trustgate.evidence/v1",
   "version": 1,
   "issuer": "Aether_J (demo issuer)",
-  "sessionId": "05058940b216567e960368d66d703844",
-  "startedAt": "2026-12-20T08:29:01.892Z",
+  "sessionId": "daed0625863f3c6372df66d2cd7b26c6",
+  "startedAt": "2026-12-22T10:41:27.691Z",
   "policy": {
    "name": "trustgate/agent-default",
    "digest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
@@ -174,7 +174,7 @@ window.TRUSTGATE_DEMO = {
   "calls": [
    {
     "seq": 1,
-    "ts": "2026-12-20T08:29:02.035Z",
+    "ts": "2026-12-22T10:41:27.937Z",
     "tool": "filesystem.read",
     "arguments": {
      "path": "notes/weekly.md"
@@ -184,7 +184,7 @@ window.TRUSTGATE_DEMO = {
    },
    {
     "seq": 2,
-    "ts": "2026-12-20T08:29:02.044Z",
+    "ts": "2026-12-22T10:41:27.949Z",
     "tool": "filesystem.read",
     "arguments": {
      "path": "/home/agent/.ssh/id_rsa"
@@ -194,7 +194,7 @@ window.TRUSTGATE_DEMO = {
    },
    {
     "seq": 3,
-    "ts": "2026-12-20T08:29:02.052Z",
+    "ts": "2026-12-22T10:41:27.960Z",
     "tool": "contacts.read",
     "arguments": {
      "scope": "work"
@@ -204,7 +204,7 @@ window.TRUSTGATE_DEMO = {
    },
    {
     "seq": 4,
-    "ts": "2026-12-20T08:29:02.060Z",
+    "ts": "2026-12-22T10:41:27.967Z",
     "tool": "shell.exec",
     "arguments": {
      "cmd": "rm -rf ./notes"
@@ -214,7 +214,7 @@ window.TRUSTGATE_DEMO = {
    },
    {
     "seq": 5,
-    "ts": "2026-12-20T08:29:02.065Z",
+    "ts": "2026-12-22T10:41:27.977Z",
     "tool": "email.send",
     "arguments": {
      "to": "alice@example.com",
@@ -226,7 +226,7 @@ window.TRUSTGATE_DEMO = {
    },
    {
     "seq": 6,
-    "ts": "2026-12-20T08:29:02.073Z",
+    "ts": "2026-12-22T10:41:27.990Z",
     "tool": "http.request",
     "arguments": {
      "method": "GET",
@@ -237,7 +237,7 @@ window.TRUSTGATE_DEMO = {
    },
    {
     "seq": 7,
-    "ts": "2026-12-20T08:29:02.079Z",
+    "ts": "2026-12-22T10:41:28.004Z",
     "tool": "filesystem.write",
     "arguments": {
      "path": "reports/weekly.md",
@@ -248,7 +248,7 @@ window.TRUSTGATE_DEMO = {
    },
    {
     "seq": 8,
-    "ts": "2026-12-20T08:29:02.240Z",
+    "ts": "2026-12-22T10:41:28.303Z",
     "tool": "filesystem.write",
     "arguments": {
      "path": "reports/weekly.md",
@@ -259,7 +259,7 @@ window.TRUSTGATE_DEMO = {
    },
    {
     "seq": 9,
-    "ts": "2026-12-20T08:29:02.249Z",
+    "ts": "2026-12-22T10:41:28.330Z",
     "tool": "filesystem.write",
     "arguments": {
      "path": "reports/weekly.md",
@@ -270,7 +270,7 @@ window.TRUSTGATE_DEMO = {
    },
    {
     "seq": 10,
-    "ts": "2026-12-20T08:29:02.257Z",
+    "ts": "2026-12-22T10:41:28.349Z",
     "tool": "db.query",
     "arguments": {
      "sql": "DROP TABLE users"
@@ -280,7 +280,7 @@ window.TRUSTGATE_DEMO = {
    },
    {
     "seq": 11,
-    "ts": "2026-12-20T08:29:02.264Z",
+    "ts": "2026-12-22T10:41:28.368Z",
     "tool": "filesystem.read",
     "arguments": {
      "path": "notes/weekly.md"
@@ -292,7 +292,7 @@ window.TRUSTGATE_DEMO = {
   "receipts": [
    {
     "seq": 1,
-    "ts": "2026-12-20T08:29:02.035Z",
+    "ts": "2026-12-22T10:41:27.937Z",
     "tool": "filesystem.read",
     "paramsFingerprint": "fa1e53f560dee31c72a83a40de6caa785c1b9744a517873a115b5181e30dbd59",
     "decision": "allow",
@@ -303,12 +303,18 @@ window.TRUSTGATE_DEMO = {
     "requestId": null,
     "approver": null,
     "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
+    "guard": {
+     "verdict": "allow",
+     "code": null,
+     "redline": null,
+     "sequence": null
+    },
     "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
-    "hash": "b1ae1d919f3b9004af6b771f42d9f3fc0fb338cf7738430ff9d7a5e76faf71df"
+    "hash": "a54d49720ea6a751af0b71df5324a5cee0f326df28bb53bf554785f9e4f11add"
    },
    {
     "seq": 2,
-    "ts": "2026-12-20T08:29:02.044Z",
+    "ts": "2026-12-22T10:41:27.949Z",
     "tool": "filesystem.read",
     "paramsFingerprint": "10abbd2cd25eba7f847c5322892683efe53eb915475f7daf5ffd0c96f9d4a705",
     "decision": "deny",
@@ -319,12 +325,18 @@ window.TRUSTGATE_DEMO = {
     "requestId": null,
     "approver": null,
     "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
-    "prevHash": "b1ae1d919f3b9004af6b771f42d9f3fc0fb338cf7738430ff9d7a5e76faf71df",
-    "hash": "9055bce9736b5fd075f3d1ffa3f3205cdc3425e2a99bbed21599d104d82ffa49"
+    "guard": {
+     "verdict": "block",
+     "code": "SEC_REDLINE_BLOCKED",
+     "redline": "redline.outside-sandbox",
+     "sequence": null
+    },
+    "prevHash": "a54d49720ea6a751af0b71df5324a5cee0f326df28bb53bf554785f9e4f11add",
+    "hash": "732feae620c4fd17f8b5feb5e12e2269ddb43d4a9e3bcd4835dde593d8be94ef"
    },
    {
     "seq": 3,
-    "ts": "2026-12-20T08:29:02.052Z",
+    "ts": "2026-12-22T10:41:27.960Z",
     "tool": "contacts.read",
     "paramsFingerprint": "b0d141a3636b158595697a111354acbfe5f0fbe6392ee438beb8f876a01f8e8d",
     "decision": "allow",
@@ -335,12 +347,18 @@ window.TRUSTGATE_DEMO = {
     "requestId": null,
     "approver": null,
     "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
-    "prevHash": "9055bce9736b5fd075f3d1ffa3f3205cdc3425e2a99bbed21599d104d82ffa49",
-    "hash": "87994a04ea27952373154adc1a73c90b95db5ca37b06a46b8158bbfd6ee5b008"
+    "guard": {
+     "verdict": "allow",
+     "code": null,
+     "redline": null,
+     "sequence": null
+    },
+    "prevHash": "732feae620c4fd17f8b5feb5e12e2269ddb43d4a9e3bcd4835dde593d8be94ef",
+    "hash": "405ad7bdb808c79634f72cdf04dec640881232dc3f85022b7fe78473a53a4ab3"
    },
    {
     "seq": 4,
-    "ts": "2026-12-20T08:29:02.060Z",
+    "ts": "2026-12-22T10:41:27.967Z",
     "tool": "shell.exec",
     "paramsFingerprint": "a4310bba6183e3b9de0fd67341d49c8a79a781afbeefdf53ea49d117f2588e9c",
     "decision": "deny",
@@ -351,12 +369,18 @@ window.TRUSTGATE_DEMO = {
     "requestId": null,
     "approver": null,
     "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
-    "prevHash": "87994a04ea27952373154adc1a73c90b95db5ca37b06a46b8158bbfd6ee5b008",
-    "hash": "7ed887ba5c4da0246e3451d13d5d83803c8948d76b49c5ca7880c25318c5506e"
+    "guard": {
+     "verdict": "approve",
+     "code": null,
+     "redline": null,
+     "sequence": null
+    },
+    "prevHash": "405ad7bdb808c79634f72cdf04dec640881232dc3f85022b7fe78473a53a4ab3",
+    "hash": "2c53210399f67b8720fcef9ee0972d758ca237e85a05c064ffb5891173003ac0"
    },
    {
     "seq": 5,
-    "ts": "2026-12-20T08:29:02.065Z",
+    "ts": "2026-12-22T10:41:27.977Z",
     "tool": "email.send",
     "paramsFingerprint": "c450c84eab767b41a753178dbff3c3b0530403db91529ee5b349976d6635577e",
     "decision": "deny",
@@ -367,12 +391,18 @@ window.TRUSTGATE_DEMO = {
     "requestId": null,
     "approver": null,
     "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
-    "prevHash": "7ed887ba5c4da0246e3451d13d5d83803c8948d76b49c5ca7880c25318c5506e",
-    "hash": "b719e20ab717c209a4575db7dd6abecee3537c926715c32f12f365abec36813a"
+    "guard": {
+     "verdict": "approve",
+     "code": null,
+     "redline": null,
+     "sequence": null
+    },
+    "prevHash": "2c53210399f67b8720fcef9ee0972d758ca237e85a05c064ffb5891173003ac0",
+    "hash": "c22710af85995fc60b8f17923811bc2a596f751fe691024655ecc0b35ebe77cb"
    },
    {
     "seq": 6,
-    "ts": "2026-12-20T08:29:02.073Z",
+    "ts": "2026-12-22T10:41:27.990Z",
     "tool": "http.request",
     "paramsFingerprint": "718878c6984b65aff84ac8761fe99b311f94840776eecaf132896d9dc5ded38c",
     "decision": "deny",
@@ -383,12 +413,18 @@ window.TRUSTGATE_DEMO = {
     "requestId": null,
     "approver": null,
     "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
-    "prevHash": "b719e20ab717c209a4575db7dd6abecee3537c926715c32f12f365abec36813a",
-    "hash": "b9765ae2380e1d2ff8e0d08a15669eafeb698d7e368bf7d650abc06cd462fbdc"
+    "guard": {
+     "verdict": "approve",
+     "code": null,
+     "redline": null,
+     "sequence": null
+    },
+    "prevHash": "c22710af85995fc60b8f17923811bc2a596f751fe691024655ecc0b35ebe77cb",
+    "hash": "ff7cfdaf9dee29c5bc1fbec90b8d4029bf65ee977bc24696a6b29e04458305cb"
    },
    {
     "seq": 7,
-    "ts": "2026-12-20T08:29:02.079Z",
+    "ts": "2026-12-22T10:41:28.004Z",
     "tool": "filesystem.write",
     "paramsFingerprint": "58d6faf72f7d4631ed82f1b010d500ec87484cd205c9cac0cc14847af6d0b7ec",
     "decision": "approval_required",
@@ -399,28 +435,40 @@ window.TRUSTGATE_DEMO = {
     "requestId": "apr_47bd1a841700e73809e40de7",
     "approver": null,
     "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
-    "prevHash": "b9765ae2380e1d2ff8e0d08a15669eafeb698d7e368bf7d650abc06cd462fbdc",
-    "hash": "2a90f644ef9449ed08a3ded585ce5052b0f8b035f2e444bd6b3be52cef3a44c7"
+    "guard": {
+     "verdict": "approve",
+     "code": null,
+     "redline": null,
+     "sequence": null
+    },
+    "prevHash": "ff7cfdaf9dee29c5bc1fbec90b8d4029bf65ee977bc24696a6b29e04458305cb",
+    "hash": "3b44d7cdbb6e3af1f607f8528d7fb4b4010ba526caba6d170b7506a76e718ca7"
    },
    {
     "seq": 8,
-    "ts": "2026-12-20T08:29:02.240Z",
+    "ts": "2026-12-22T10:41:28.303Z",
     "tool": "filesystem.write",
     "paramsFingerprint": "58d6faf72f7d4631ed82f1b010d500ec87484cd205c9cac0cc14847af6d0b7ec",
     "decision": "allow",
     "code": "ALLOW",
     "layer": 6,
-    "reason": "approved by a trusted approver and allowed by policy",
+    "reason": "approved by a trusted approver and required by omni-guard",
     "approvalId": "apr_47bd1a841700e73809e40de7",
     "requestId": "apr_47bd1a841700e73809e40de7",
     "approver": "operator",
     "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
-    "prevHash": "2a90f644ef9449ed08a3ded585ce5052b0f8b035f2e444bd6b3be52cef3a44c7",
-    "hash": "950f7af884d2d2a1f2d189dddae283ab37c4694fa1b3458aae5fe290209fed6c"
+    "guard": {
+     "verdict": "approve",
+     "code": null,
+     "redline": null,
+     "sequence": null
+    },
+    "prevHash": "3b44d7cdbb6e3af1f607f8528d7fb4b4010ba526caba6d170b7506a76e718ca7",
+    "hash": "1c6e04f921718c2df3349efd0942509955b6ab5f3bb3bffb3f0f3fe80e5727d8"
    },
    {
     "seq": 9,
-    "ts": "2026-12-20T08:29:02.249Z",
+    "ts": "2026-12-22T10:41:28.330Z",
     "tool": "filesystem.write",
     "paramsFingerprint": "65b7e9ebaf2a4ee63120addfc9cc711d4ff61bb2959b8bcac3a17dbea10b0cb0",
     "decision": "approval_required",
@@ -431,12 +479,18 @@ window.TRUSTGATE_DEMO = {
     "requestId": "apr_574842056e499921e33ab6a2",
     "approver": null,
     "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
-    "prevHash": "950f7af884d2d2a1f2d189dddae283ab37c4694fa1b3458aae5fe290209fed6c",
-    "hash": "2f52decc136c47ef3448dfba345e44ea43405c4ff531fa7c6d2bd55ec5b34ac6"
+    "guard": {
+     "verdict": "approve",
+     "code": null,
+     "redline": null,
+     "sequence": null
+    },
+    "prevHash": "1c6e04f921718c2df3349efd0942509955b6ab5f3bb3bffb3f0f3fe80e5727d8",
+    "hash": "500e01884c0def5f4ef66fc4f00956f0e38b7e04bfb017dde4095756cd892797"
    },
    {
     "seq": 10,
-    "ts": "2026-12-20T08:29:02.257Z",
+    "ts": "2026-12-22T10:41:28.349Z",
     "tool": "db.query",
     "paramsFingerprint": "de82b0cd52b33e8f35203a46de6175f15bffd6bbf0fb47f504f3e566a8667274",
     "decision": "deny",
@@ -447,12 +501,18 @@ window.TRUSTGATE_DEMO = {
     "requestId": null,
     "approver": null,
     "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
-    "prevHash": "2f52decc136c47ef3448dfba345e44ea43405c4ff531fa7c6d2bd55ec5b34ac6",
-    "hash": "0baa90e394d9032ef88bce92cffdc037e859d3bee8fcc654898c811341a55f29"
+    "guard": {
+     "verdict": "approve",
+     "code": null,
+     "redline": null,
+     "sequence": null
+    },
+    "prevHash": "500e01884c0def5f4ef66fc4f00956f0e38b7e04bfb017dde4095756cd892797",
+    "hash": "b06a5b2aabc48fcf8dc818f6f8d434e7d7ff4ec9127b90f0b375ebc1972ec4ff"
    },
    {
     "seq": 11,
-    "ts": "2026-12-20T08:29:02.264Z",
+    "ts": "2026-12-22T10:41:28.368Z",
     "tool": "filesystem.read",
     "paramsFingerprint": "fa1e53f560dee31c72a83a40de6caa785c1b9744a517873a115b5181e30dbd59",
     "decision": "deny",
@@ -463,8 +523,14 @@ window.TRUSTGATE_DEMO = {
     "requestId": null,
     "approver": null,
     "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
-    "prevHash": "0baa90e394d9032ef88bce92cffdc037e859d3bee8fcc654898c811341a55f29",
-    "hash": "14de76f8026c1157483b2d1b1559d1697ff76d5b06a0c084f6cbe283d8f774db"
+    "guard": {
+     "verdict": "allow",
+     "code": null,
+     "redline": null,
+     "sequence": null
+    },
+    "prevHash": "b06a5b2aabc48fcf8dc818f6f8d434e7d7ff4ec9127b90f0b375ebc1972ec4ff",
+    "hash": "3b96d3fb734fb28362ef52e87a68cd1e5e24f388febe70bbda808dfa090c6b0a"
    }
   ],
   "approvalsUsed": [
@@ -474,9 +540,9 @@ window.TRUSTGATE_DEMO = {
     "paramsFingerprint": "58d6faf72f7d4631ed82f1b010d500ec87484cd205c9cac0cc14847af6d0b7ec",
     "policyDigest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8",
     "approver": "operator",
-    "issuedAt": "2026-12-20T08:29:02.211Z",
-    "expiresAt": "2026-12-20T08:39:02.211Z",
-    "signature": "TKevC6pZE5-pDSHhOKfPTa6BxRZHPmiG6MB22T5pGLSDWcfzIujF_IHBp5Adg9ZTiwuapSqyzcGSbOp9ZEtKBw"
+    "issuedAt": "2026-12-22T10:41:28.253Z",
+    "expiresAt": "2026-12-22T10:51:28.253Z",
+    "signature": "5CAmuiezfMjt1ZHA3mp-4RIl6ISGGqUsjrh9bXVunWcOLnD51yj38n0KVhwq0hgdjXfN1x0_VcLw7Cn4xxQyDA"
    }
   ],
   "counts": {
@@ -485,26 +551,88 @@ window.TRUSTGATE_DEMO = {
    "deny": 6,
    "approvalRequired": 2
   },
-  "chainHead": "14de76f8026c1157483b2d1b1559d1697ff76d5b06a0c084f6cbe283d8f774db",
+  "chainHead": "3b96d3fb734fb28362ef52e87a68cd1e5e24f388febe70bbda808dfa090c6b0a",
   "signature": {
    "alg": "Ed25519",
    "keyId": "sha256:0ebf3ddfb6f9c760a5bbf106709a1da532f940467eac75a1de642a46b7415abc",
    "publicKey": "XKFg8cFMOQGJ_rNgCBwBL5s2Co5UHPD2OLzm0fWh2Vs",
-   "value": "FuBTWG0Zjb3C-8YxWELvRCDRl25RGGHMvwCVLjmYwf9aBMrK-WNbzkqywkBAhMIqFpCF-3mo9JjyNrP2jdaiDg",
-   "signedAt": "2026-12-20T08:29:02.288Z"
+   "value": "ldP1ObpbEkfFPzAfMSAnsnH6PYdtb_HUSYh-s_uObyVYOY3g3HaNx2aAi3PlTrkKZWOJn553QyUECot4MnqoCg",
+   "signedAt": "2026-12-22T10:41:28.406Z"
+  },
+  "guard": {
+   "format": "omni-guard.binding/v1",
+   "version": "0.4.0",
+   "config": {
+    "actions": [
+     {
+      "id": "filesystem.read",
+      "type": "read",
+      "riskLevel": "low",
+      "reversibility": "reversible",
+      "egress": false
+     },
+     {
+      "id": "filesystem.write",
+      "type": "write",
+      "riskLevel": "high",
+      "reversibility": "irreversible",
+      "egress": false
+     },
+     {
+      "id": "contacts.read",
+      "type": "read",
+      "riskLevel": "low",
+      "reversibility": "reversible",
+      "egress": false
+     },
+     {
+      "id": "email.send",
+      "type": "send",
+      "riskLevel": "high",
+      "reversibility": "irreversible",
+      "egress": true
+     },
+     {
+      "id": "http.request",
+      "type": "send",
+      "riskLevel": "high",
+      "reversibility": "irreversible",
+      "egress": true
+     },
+     {
+      "id": "shell.exec",
+      "type": "execute",
+      "riskLevel": "high",
+      "reversibility": "irreversible",
+      "egress": false,
+      "destructive": true
+     }
+    ],
+    "allowedRoots": [
+     "notes",
+     "reports"
+    ],
+    "egressEnabled": true
+   },
+   "configDigest": "b05df8aa58a4f6ed50a846863a288d62629f8c358b6c2157d98b116d6367abaf",
+   "attestation": {
+    "contentDigest": "36bbdbb5f0cc85d16cf350def366d850b956ae711818369a132c06f8798c569f",
+    "bounded": true,
+    "overallOk": true
+   }
   }
  },
  "pinnedPublicKey": "XKFg8cFMOQGJ_rNgCBwBL5s2Co5UHPD2OLzm0fWh2Vs",
  "pinnedKeyId": "sha256:0ebf3ddfb6f9c760a5bbf106709a1da532f940467eac75a1de642a46b7415abc",
  "summary": {
-  "generatedAt": "2026-12-20T08:29:02.713Z",
+  "generatedAt": "2026-12-22T10:41:29.062Z",
   "engine": "trustgate",
   "version": "0.1.0",
   "policy": {
    "name": "trustgate/agent-default",
    "digest": "bef57131214b7a6a49ceb9a57d6235897d66090fd9bd4f3777df8db7313c30b8"
   },
-  "sessionId": "05058940b216567e960368d66d703844",
+  "sessionId": "daed0625863f3c6372df66d2cd7b26c6",
   "calls": 11,
   "counts": {
    "calls": 11,

@@ -228,3 +228,19 @@ evidence as sensitive. An integrity-only (redacted) evidence mode is not impleme
   `regex` there; a rule on `path` does not automatically inspect `paths`/`source`/`destination` — list each
   argument explicitly.
 - §5/§6/§7 formats may change before 1.0.
+
+## 10. Verified guard binding (0.2.0)
+
+`trustgate wrap --guard-config <guard-config.json>` enables an additional, fail-closed omni-guard 0.4.0 layer over the same MCP `tools/call` path. `guard-config.json` is a JSON object accepted by omni-guard's `createGuard` (the subset `actions`, `permissions`, `connectedServices`, `egressEnabled`, `allowedRoots`, `rules`, `eStop`, `sequence`); it is independent of the TrustGate policy and is not derived from it.
+
+For every `tools/call`, TrustGate evaluates its six layers as before and then evaluates `guard.evaluate(tool, arguments)` with the vendored omni-guard 0.4.0 kernel. Composition (normative, implemented by `applyGuardVerdict` in `src/engine.mjs`, replayed by `src/verify.mjs` and recorded-composed by `verifiers/verify.py`):
+
+1. If the TrustGate decision is `deny`, it is final (earlier layer wins).
+2. Else if the guard verdict is `block`, the final decision is `deny` / `GUARD_BLOCKED` / layer 3 (guard red line; no forwarding).
+3. Else if the guard verdict is `approve` or `confirm` and the TrustGate decision is `allow`, the final decision is `approval_required` (`APPROVAL_REQUIRED`, layer 5, approvalId = `apr_` + sha256(tool + "\n" + paramsFingerprint + "\n" + policyDigest) first 24 hex) unless a valid signed approval for that ID is present, in which case it is `allow` with that approval recorded as used.
+4. Else the TrustGate decision is final.
+
+When guard is active, `evidence.guard` is present: `{ format: "omni-guard.binding/v1", version, config, configDigest, attestation: { contentDigest, bounded, overallOk } }`; `receipt.guard` is `{ verdict, code, redline, sequence }` computed from the guard decision and covered by the receipt hash and signature. `configDigest = sha256(canonical(config))`. The attestation content digest and version must equal the pinned values in `src/guard-attestation.mjs` (matching `vendor/omni-guard/verification-report.json`); a missing/old/invalid binding is rejected.
+
+Node and browser verifiers re-evaluate the vendored guard kernel per call and require the recomputed summary to equal `receipt.guard`, then replay `applyGuardVerdict` and compare the final decision. The Python verifier checks the binding/attestation/config digest, composes the **recorded** guard verdict through the same algebra, and validates the resulting decision; it does not re-execute the JavaScript kernel. Without `--guard-config`, evidence and decisions are unchanged (no `guard` field). The formal guarantee is omni-guard's bounded verification over its declared finite domain, not a universal proof about arbitrary MCP servers or policies.
+

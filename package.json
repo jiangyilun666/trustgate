@@ -1,7 +1,7 @@
 {
   "name": "trustgate",
-  "version": "0.1.0",
-  "description": "TrustGate — the MCP trust plane. Every tool call becomes a policy decision, and every decision becomes replayable, independently verifiable evidence.",
+  "version": "0.2.0",
+  "description": "TrustGate — the MCP trust plane. Every tool call becomes a policy decision, every decision becomes replayable evidence, and an optional verified-guard layer binds the bounded-verified omni-guard kernel into MCP enforcement.",
   "type": "module",
   "license": "MIT",
   "author": "Aether_J (jiangyilun666)",
@@ -30,6 +30,7 @@
     "policies",
     "verifiers",
     "demo",
+    "vendor",
     "web",
     "keys",
     "tools",
@@ -50,6 +51,7 @@
     "evidence",
     "ed25519",
     "replay",
+    "verified-guard",
     "zero-dependencies"
   ]
 }

@@ -7,7 +7,7 @@
 **在线 Demo**：<https://aetherj.xin/trustgate/>　·　**技术长文**：[ARTICLE.md](ARTICLE.md)（[网页版](https://aetherj.xin/trustgate/article.html)）　·　**规范和威胁模型**：[SPEC.md](SPEC.md) · [THREAT-MODEL.md](THREAT-MODEL.md)　·　**发布文案**：[LAUNCH.md](LAUNCH.md)
 
 [![demo](https://img.shields.io/badge/demo-live-9fe6ff?style=flat-square)](https://aetherj.xin/trustgate/)
-[![version](https://img.shields.io/badge/version-v0.1.0-8bffe0?style=flat-square)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-v0.2.0-8bffe0?style=flat-square)](CHANGELOG.md)
 [![node](https://img.shields.io/badge/node-%E2%89%A520-ffd9a3?style=flat-square)](#quickstart)
 [![deps](https://img.shields.io/badge/runtime%20dependencies-0-9fe6ff?style=flat-square)](#quickstart)
 [![license](https://img.shields.io/badge/license-MIT-ffd9a3?style=flat-square)](LICENSE)
@@ -56,7 +56,7 @@ node demo/tamper.mjs               # 7 种篡改 → 两个验证器 7/7 拒绝
 - **计数**：11 calls / 3 allow / 6 deny / 2 approval_required；证据里 1 条审批被使用。
 - **验证**：Node 验证器 `VERIFIED — 11/11 decisions reproduced`；独立 Python 验证器 `VERIFIED`（见 `demo/out/verify-node.json`、`verify-python.json`）。
 - **篡改**：改参数 / 改决定 / 改策略快照 / 删最后一条 / 断哈希链 / 改签名 / 移除审批 → **7/7 被 Node 与 Python 同时拒绝**（`demo/out/tamper-report.json`）。
-- **测试**：`node --test` → **24 passing**（策略引擎、审批绑定、gateway E2E、跨验证器与篡改、真实 filesystem 策略）。
+- **测试**：`node --test` → **28 passing**（策略引擎、审批绑定、gateway E2E、跨验证器与篡改、真实 filesystem 策略、verified-guard 层）。
 
 > 所有工具都是**模拟的**：`demo/mcp-server.mjs` 不读盘、不联网、不执行 shell。密钥是提交在仓库里的 **demo 密钥**，只用于复现演示。
 
@@ -202,6 +202,32 @@ node bin/trustgate.mjs approve --pending ./trustgate-pending.jsonl \
 
 > 诚实的说法：重放验证的是"决定与策略、调用、审批一致"——它**不是**形式化证明，也不能证明策略写得对；验证器和策略引擎自身的 bug 不在保护范围内。详见 [SPEC.md](SPEC.md) 与 [THREAT-MODEL.md](THREAT-MODEL.md)。
 
+## Verified guard layer（0.2.0）：omni-guard 的形式化验证内核接入 MCP 运行时
+
+TrustGate 现在可以可选地加载 **omni-guard 0.4.0** 的内核（仓库内 vendored 编译产物，来源提交与 attestation 见 `vendor/omni-guard/VENDORED.md`），把它的**有界形式化验证决策内核**变成 MCP 工具调用的运行时一层：
+
+```bash
+# 在原有 wrap 命令上加 --guard-config（guard config 是 omni-guard 的 JSON options；与 TrustGate policy 分开）
+node bin/trustgate.mjs wrap --policy policies/agent-default.json \
+  --guard-config policies/verified-agent.guard.json \
+  --key keys/issuer.key.json -- <mcp-server-command...>
+```
+
+`tools/call` 先经过 TrustGate 自己的六层，再由 guard 做**只收紧、不放松**的裁决：
+
+| guard verdict | 组合结果 |
+| --- | --- |
+| `block`（红线，如 `redline.outside-sandbox`） | 最终 `GUARD_BLOCKED`（layer 3），不转发；即使 TrustGate 六层原本会 allow |
+| `approve` / `confirm` 且 TrustGate 原本 allow | **升级为 `APPROVAL_REQUIRED`**；有效签名审批（绑定相同参数+策略）可放行；否则等待审批 |
+| `allow` 或 TrustGate 原本 deny/approval | 保持 TrustGate 六层的结果（基础 deny 永远优先） |
+
+- **证据里绑定 attestation**：`evidence.guard` 记录 `format: omni-guard.binding/v1`、guard 版本、完整 guard config、`configDigest`，以及 `verification-report.json` 的 `contentDigest`（`36bbdbb5…`）。每条 `receipt.guard` 记录 `{verdict, code, redline, sequence}` 并进入回执哈希链与签名。
+- **可重放**：Node 与浏览器验证器（`src/verify.mjs`）重新执行同一份 vendored guard 内核，对每个调用比对 `receipt.guard` 并重算最终决定；`verify` CLI 增加 `guard` 检查项。若 guard 裁决/证据被改，签名、回执链或重放会拒绝。
+- **Python 验证器的边界（如实说）**：`verifiers/verify.py` 校验 guard binding、attestation 摘要与 guard config 摘要，并用**记录的** guard verdict 组合重算最终决定；它**不重新执行 JavaScript 内核**（无法在纯 Python 标准库中重放 JS）。因此 guard 决策的独立重算由 Node/浏览器完成，Python 证明"guard 绑定与记录一致、总体决定可重算"——这是有意的分工，不夸大。`verify.py` 输出与 README 都标注这一点。
+- **形式化的范围**：bound 来自 omni-guard 的 0.4.0 报告：策略 92,160 states、11/11；审批状态机 12,592 sequences / 50,368 transitions / 9/9 invariants / 3/3 negative controls；序列规则 3/3；mutants 6/6。**这是 declared finite domain 上的有界模型检查，不是对任意 MCP 调用/任意policy的通用证明**；TrustGate 的六层和 guard 的配置/映射仍由维护者负责。
+- **没有 guard config 时行为完全不变**：不加载 guard、不回放、不加字；现有证据与旧演示保持兼容（`demo` 现在默认带 guard 演示，见 `demo/out`；旧的 verify 结果仍只验证 TrustGate 层）。
+- 运行 `node bin/trustgate.mjs verify --evidence ... --public-key ...` 会显示 `✓ omni-guard binding (attestation + replayed kernel)`；Python 输出会显示 recorded-composition 说明。
+
 ## 和 ATS / OMNI 的关系
 
 ```
@@ -209,6 +235,13 @@ node bin/trustgate.mjs approve --pending ./trustgate-pending.jsonl \
 agent-supply        →     TrustGate               →    omni-receipt / omni-evidence-demo
 声明 vs 代码、投毒检测      六层决定、审批绑定、拦截        双签回执、Evidence Pack v2、见证、时间戳
 ```
+
+#### Verified guard layer 的边界
+
+- `stateDigest`/资源状态绑定是 omni-guard 0.4.0 的能力；TrustGate 的 guard 层目前只使用 guard 的**纯 `evaluate`**（红线、动作分类、approval/confirm 升级），**不**把 TrustGate 的跨调用 taint 或签名审批映射成 guard 的 taint/approval 状态；TrustGate 自己的 L4/L5 仍然是运行时的跨调用与签名审批语义。
+- guard 的 `guard_evaluate` 是纯函数：不执行工具、不写审计、不创建审批；它本身不是沙箱，也不能阻止未经过 TrustGate 的调用。
+- Python 验证器不重放 JS guard 内核（见上）；需要独立重算 guard 决策时用 Node/浏览器。
+- guard 配置与 TrustGate policy 是两份真实来源，可能不一致；guard 层只能**收紧**（block/升级审批），不会放宽基础 policy，但也不自动修复 policy 的过度放行。
 
 - 上架前的静态审计：[agent-supply](https://github.com/jiangyilun666/agent-supply) + 在线 Demo [mcp-tool-poisoning-audit](https://github.com/jiangyilun666/mcp-tool-poisoning-audit)（<https://aetherj.xin/mcp-tool-poisoning-audit/>）
 - 运行时的进程内库：[omni-guard](https://github.com/jiangyilun666/omni-guard)（9 层、TS，给能改代码的调用方）· TrustGate 是**协议层 / 免改代码**的那一版
@@ -228,7 +261,7 @@ TrustGate 只产出**它这一层**的决策证据（策略快照 + 调用 + 审
 - **不检测语义攻击**：不检测工具描述里的提示词注入、不判断业务后门、不做内容审核。上架前请配合 `agent-supply` 的静态审计。
 - **真实 server 必须写真实策略**：demo 策略的工具名是合成的；真实 server 的工具名 / 参数 / 数量随版本变化（官方 filesystem：0.2.0 = 9 个、2.5.0 = 18 个）。目录对不上会 fail-closed（这是保护，不是故障）；升级 server 后请同步策略。数组参数（如 `read_multiple_files.paths`）用 `regex` 规则。
 - **仅 stdio，v0.1**：Streamable HTTP / SSE、多租户、持久会话、管理界面、指标导出都在路线图上，尚未实现；没有第三方审计，不是标准、不是认证。
-- **合成 demo 与真实实测分开**：`demo/out/` 的全部工具是模拟的；`demo/real-filesystem/out/` 是官方 filesystem server 的真实运行（`.ssh/id_rsa` 是 decoy、不读真密钥）。测试数字（24 passing、7/7 篡改拒绝、真实实测 3/3 复现）来自本仓库当前运行结果，可复跑。
+- **合成 demo 与真实实测分开**：`demo/out/` 的全部工具是模拟的；`demo/real-filesystem/out/` 是官方 filesystem server 的真实运行（`.ssh/id_rsa` 是 decoy、不读真密钥）。测试数字（28 passing、7/7 篡改拒绝、真实实测 3/3 复现）来自本仓库当前运行结果，可复跑。
 
 完整边界：见 [SPEC.md](SPEC.md) §9 / [THREAT-MODEL.md](THREAT-MODEL.md) / [ARTICLE.md](ARTICLE.md) 第 3 节。
 

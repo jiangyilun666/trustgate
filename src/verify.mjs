@@ -2,7 +2,9 @@
 // No Node-specific APIs: only WebCrypto (globalThis.crypto) and pure JS.
 import { canonical } from './canonical.mjs';
 import { sha256Hex, ed25519Verify } from './crypto.mjs';
-import { evaluate, policyDigest, verifyApproval, nextTaints } from './engine.mjs';
+import { evaluate, policyDigest, verifyApproval, nextTaints, applyGuardVerdict, summarizeGuardDecision } from './engine.mjs';
+import { createGuard } from '../vendor/omni-guard/guard.js';
+import { GUARD_ATTESTATION_PIN } from './guard-attestation.mjs';
 
 export const EVIDENCE_FORMAT = 'trustgate.evidence/v1';
 export const GENESIS_HASH = '0'.repeat(64);
@@ -20,7 +22,7 @@ export async function verifyEvidence(bundle, options = {}) {
   const requireSignature = options.requireSignature !== false;
   const errors = [];
   const add = (code, message, extra = {}) => errors.push({ code, message, ...extra });
-  const checks = { format: false, policyDigest: false, signature: null, chain: false, fingerprints: false, approvals: false, replay: false, counts: false };
+  const checks = { format: false, policyDigest: false, signature: null, chain: false, fingerprints: false, approvals: false, replay: false, counts: false, guard: null };
   const replay = [];
   if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle)) {
     add('E_FORMAT', 'evidence must be a JSON object');
@@ -42,6 +44,28 @@ export async function verifyEvidence(bundle, options = {}) {
   }
   if (digest && bundle.policy && bundle.policy.digest === digest) checks.policyDigest = true;
   else if (digest) add('E_POLICY_DIGEST', 'bundle.policy.digest does not match sha256(canonical(bundle.policy.raw))');
+
+  // ---- optional verified-guard binding (omni-guard 0.4.0, vendored kernel)
+  let guardKernel = null;
+  const guardBlock = bundle.guard;
+  if (guardBlock !== undefined && guardBlock !== null) {
+    checks.guard = false;
+    if (typeof guardBlock !== 'object' || Array.isArray(guardBlock) || guardBlock.format !== 'omni-guard.binding/v1') {
+      add('E_GUARD_FORMAT', 'guard binding must use format omni-guard.binding/v1');
+    } else if (guardBlock.version !== GUARD_ATTESTATION_PIN.version) {
+      add('E_GUARD_VERSION', `guard kernel version ${guardBlock.version} does not match the pinned ${GUARD_ATTESTATION_PIN.version}`);
+    } else {
+      let configDigest = null;
+      try { configDigest = await sha256Hex(canonical(guardBlock.config)); } catch (e) { add('E_GUARD_CONFIG', `guard config is not canonicalizable: ${e.message}`); }
+      if (configDigest !== guardBlock.configDigest) add('E_GUARD_CONFIG', 'guard config does not match guard.configDigest');
+      const att = guardBlock.attestation && typeof guardBlock.attestation === 'object' ? guardBlock.attestation : {};
+      if (att.contentDigest !== GUARD_ATTESTATION_PIN.contentDigest) add('E_GUARD_ATTESTATION', 'guard attestation digest does not match the pinned bounded verification report');
+      if (att.bounded !== true || att.overallOk !== true) add('E_GUARD_ATTESTATION', 'guard attestation is not bounded+ok');
+      if (configDigest === guardBlock.configDigest && att.contentDigest === GUARD_ATTESTATION_PIN.contentDigest && att.bounded === true && att.overallOk === true) {
+        try { guardKernel = createGuard(guardBlock.config); checks.guard = true; } catch (e) { add('E_GUARD_CONFIG', `guard config is invalid: ${e.message}`); }
+      }
+    }
+  }
 
   // ---- signature
   const sig = bundle.signature;
@@ -169,10 +193,11 @@ export async function verifyEvidence(bundle, options = {}) {
       const c = calls[i] || {};
       const r = receipts[i] || {};
       let d;
+      const argsNow = c.arguments === undefined ? {} : c.arguments;
       try {
         d = await evaluate(policy, {
           tool: c.tool,
-          args: c.arguments === undefined ? {} : c.arguments,
+          args: argsNow,
           paramsFingerprint: c.paramsFingerprint,
           policyDigest: digest,
           taints,
@@ -180,6 +205,24 @@ export async function verifyEvidence(bundle, options = {}) {
           approvals: approvalsUsed,
           nowUnix: Date.parse(r.ts) / 1000,
         });
+        if (guardKernel) {
+          const gd = guardKernel.evaluate(c.tool, argsNow);
+          const gs = summarizeGuardDecision(gd);
+          if (canonical(gs) !== canonical(r.guard === undefined ? null : r.guard)) {
+            replayOk = false;
+            add('E_GUARD_REPLAY', `call ${i + 1}: omni-guard verdict does not reproduce (recomputed ${gs.verdict}/${gs.code} vs recorded ${r.guard ? `${r.guard.verdict}/${r.guard.code}` : 'missing'})`, { seq: i + 1 });
+          }
+          d = await applyGuardVerdict({
+            base: d, guardDecision: gd, tool: c.tool, paramsFingerprint: c.paramsFingerprint,
+            digest, policy, approvals: approvalsUsed, nowUnix: Date.parse(r.ts) / 1000,
+          });
+        } else if (guardBlock && r.guard !== undefined) {
+          replayOk = false;
+          add('E_GUARD_REPLAY', `call ${i + 1}: guard binding is present but the guard kernel could not be replayed`, { seq: i + 1 });
+        } else if (!guardBlock && r.guard !== undefined) {
+          replayOk = false;
+          add('E_GUARD_REPLAY', `call ${i + 1}: receipt carries a guard verdict but the bundle has no guard binding`, { seq: i + 1 });
+        }
       } catch (e) {
         replayOk = false;
         add('E_REPLAY_ERROR', `call ${i + 1}: replay failed: ${e.message}`, { seq: i + 1 });
