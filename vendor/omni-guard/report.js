@@ -55,7 +55,7 @@ const ASSUMPTIONS = [
     'The approval state machine uses a real createGuard with approvalTtlMs = 1000 ms and an injectable clock; the red-line re-check scenario uses a host-supplied mutable ActionCatalog wrapper that swaps one action definition between call and execute; the state-binding scenario binds a confirmation approval to state digest state-a and executes with state-a (matching) or state-b (stale).',
     'A red-line, sequence-rule or e-stop hit is allowed to take precedence over the layer under test; properties about a layer state that assumption explicitly in their premise.',
     'The reference pipeline used to demonstrate mutant non-vacuity is a copy of the authorize layer order with mutation switches; its unmutated output is compared with the real authorize on all 92,160 states (0 mismatches in the generated report).',
-    'Default sequence rules (seq.exfiltration, seq.untrusted-execution) are the only sequence rules modeled symbolically; custom rules are exercised by tests, not by the rule model.',
+    'Default sequence rules (seq.exfiltration, seq.untrusted-execution) are the only sequence rules modeled symbolically; custom rules, session labels (TaintTracker.setSessionLabels) and tag-based rule conditions (appliesTo.tags) are exercised by tests, not by the rule model.',
 ];
 const OUT_OF_SCOPE = [
     'Hosts that bypass the guard, call handlers directly, or invoke approve/execute from an untrusted path.',

@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-22T11:08:52.789Z",
+  "generatedAt": "2026-12-22T12:01:22.320Z",
   "engine": "trustgate",
   "version": "0.1.0",
   "policy": {
     "name": "trustgate/agent-default",
     "digest": "c86f87f7a8b22acb6c2098054433d9e4090be4b905be6b6381a3c7698382ff57"
   },
-  "sessionId": "07adbda404747a571bcf42132b86c179",
+  "sessionId": "0427818079cae57cd562589b0204adee",
   "calls": 11,
   "counts": {
     "calls": 11,
@@ -156,7 +156,8 @@
     "contacts.read",
     "email.send",
     "http.request",
-    "shell.exec"
+    "shell.exec",
+    "trustgate_guard_attestation"
   ],
   "hiddenTools": [
     "db.query",

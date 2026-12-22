@@ -18,8 +18,8 @@ from guard_eval import UNSET as GUARD_UNSET, derive_guard_config, guard_decision
 
 GUARD_ATTESTATION_PIN = {
     "format": "omni-guard.binding/v1",
-    "version": "0.4.0",
-    "contentDigest": "36bbdbb5f0cc85d16cf350def366d850b956ae711818369a132c06f8798c569f",
+    "version": "0.5.0",
+    "contentDigest": "b62ab9d25846cf0c07a38f89d915a22b96b21bd902425073059c478f8d45e992",
     "bounded": True,
     "overallOk": True,
 }
@@ -527,7 +527,7 @@ def verify_evidence(bundle, public_key: str | None = None, require_signature: bo
                     add("E_GUARD_REPLAY", f"call {i + 1}: guard binding is present but the receipt has no guard verdict", i + 1)
                 try:
                     raw_args = c["arguments"] if "arguments" in c else GUARD_UNSET
-                    recomputed = guard_decision(guard_block.get("config"), str(c.get("tool", "")), raw_args, now_unix * 1000.0)
+                    recomputed = guard_decision(guard_block.get("config"), str(c.get("tool", "")), raw_args, now_unix * 1000.0, taints)
                 except Exception as exc:
                     replay_ok = False
                     add("E_GUARD_REPLAY", f"call {i + 1}: guard kernel replay failed: {exc}", i + 1)

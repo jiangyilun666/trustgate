@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generate verifiers/guard-vectors.json from the vendored omni-guard 0.4.0 kernel.
+// Generate verifiers/guard-vectors.json from the vendored omni-guard 0.5.0 kernel.
 // The vectors pin the pure-evaluate semantics shared by:
 //   - the vendored JS kernel (used by TrustGate runtime + Node/browser verifier),
 //   - verifiers/guard_eval.py (independent Python evaluator),
@@ -13,8 +13,9 @@ import { deriveGuardConfig } from '../src/guard-policy.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const NOW = 1_700_000_000_000;
 
-function summary(config, action, params, nowMs = NOW, omitParams = false) {
+function summary(config, action, params, nowMs = NOW, omitParams = false, sessionLabels = []) {
   const guard = createGuard({ ...config, now: () => nowMs });
+  if (guard.taint && sessionLabels.length > 0) guard.taint.setSessionLabels(sessionLabels);
   const decision = omitParams ? guard.evaluate(action) : guard.evaluate(action, params);
   return {
     verdict: decision.verdict,
@@ -123,13 +124,43 @@ const cases = [
 ];
 const agentRuleConfig = { ...rulesConfig, rules: [{ id: 'agent-rule', action: 'note.save', agentId: 'a', paramsPattern: [], expiresAt: NOW + 60000 }] };
 cases.push(['rule with agentId does not match (no agent)', agentRuleConfig, 'note.save', { x: 1 }]);
+const tagConfig = {
+  actions: [
+    { id: 'contacts.read', type: 'read', riskLevel: 'low', reversibility: 'reversible', egress: false, tags: ['pii_read', 'read'] },
+    { id: 'secret.read', type: 'read', riskLevel: 'low', reversibility: 'reversible', egress: false, tags: ['secret_read'] },
+    { id: 'email.send', type: 'send', riskLevel: 'high', reversibility: 'irreversible', egress: true, tags: ['egress', 'send'] },
+    { id: 'http.get', type: 'read', riskLevel: 'low', reversibility: 'reversible', egress: true, tags: ['read', 'egress'] },
+    { id: 'calendar.create', type: 'write', riskLevel: 'low', reversibility: 'reversible', egress: false, tags: ['write'] },
+  ],
+  egressEnabled: true,
+  sequence: {
+    sources: {},
+    rules: [
+      { id: 'tg.sequence.1', labelKey: 'sequence.trustgate', labels: ['pii_read'], appliesTo: { tags: ['egress'] } },
+      { id: 'tg.sequence.2', labelKey: 'sequence.trustgate', labels: ['secret_read'], appliesTo: { tags: ['egress'] } },
+    ],
+  },
+};
+const defaultLabelConfig = { actions: tagConfig.actions, egressEnabled: true, sequence: { sources: {} } };
+cases.push(['tag rule: pii_read + egress blocked', tagConfig, 'email.send', { to: 'a@b.c', body: 'hi' }, NOW, false, ['pii_read']]);
+cases.push(['tag rule: pii_read + egress http blocked', tagConfig, 'http.get', { url: 'https://example.com' }, NOW, false, ['pii_read']]);
+cases.push(['tag rule: pii_read + non-egress allowed', tagConfig, 'calendar.create', { title: 'x' }, NOW, false, ['pii_read']]);
+cases.push(['tag rule: no session label allowed', tagConfig, 'email.send', { to: 'a@b.c', body: 'hi' }]);
+cases.push(['tag rule: secret_read + egress blocked', tagConfig, 'email.send', { to: 'a@b.c' }, NOW, false, ['secret_read']]);
+cases.push(['tag rule: unrelated session label allowed', tagConfig, 'email.send', { to: 'a@b.c' }, NOW, false, ['read']]);
+cases.push(['tag rule: egress action without tags not blocked', { ...tagConfig, actions: tagConfig.actions.map((a) => a.id === 'email.send' ? { ...a, tags: [] } : a) }, 'email.send', { to: 'a@b.c' }, NOW, false, ['pii_read']]);
+cases.push(['default rule: session pii + egress blocked', defaultLabelConfig, 'email.send', { to: 'a@b.c' }, NOW, false, ['pii']]);
+cases.push(['default rule: session pii_read not a default label', defaultLabelConfig, 'email.send', { to: 'a@b.c' }, NOW, false, ['pii_read']]);
+cases.push(['default rule: session untrusted + execute blocked', defaultLabelConfig, 'shell.exec', { cmd: 'ls' }, NOW, false, ['untrusted']]);
+cases.push(['default rule: session untrusted + read allowed', defaultLabelConfig, 'contacts.read', { scope: 'x' }, NOW, false, ['untrusted']]);
 
-
-const vectors = cases.map(([id, config, action, params, nowMs, omitParams], index) => {
+const vectors = cases.map(([id, config, action, params, nowMs, omitParams, sessionLabels], index) => {
   const now = nowMs ?? NOW;
-  const expected = summary(config, action, params, now, omitParams === true);
+  const labels = Array.isArray(sessionLabels) ? sessionLabels : [];
+  const expected = summary(config, action, params, now, omitParams === true, labels);
   const vector = { id: `${index + 1}: ${id}`, config, action, nowMs: now, expected };
   if (omitParams !== true) vector.params = params === undefined ? null : params;
+  if (labels.length > 0) vector.sessionLabels = labels;
   return vector;
 });
 

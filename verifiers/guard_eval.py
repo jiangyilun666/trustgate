@@ -314,6 +314,13 @@ def _define_action(action: dict) -> dict:
         "destructive": action.get("destructive") is True,
         "service": service_of(action["id"]),
     }
+    raw_tags = action.get("tags")
+    if isinstance(raw_tags, list):
+        cleaned = []
+        for tag in raw_tags:
+            if isinstance(tag, str) and tag.strip() and tag.strip() not in cleaned:
+                cleaned.append(tag.strip())
+        defn["tags"] = cleaned
     return defn
 
 
@@ -384,6 +391,56 @@ def _rule_matches(rule, action: str, params: dict, now_ms: float) -> bool:
     return True
 
 
+DEFAULT_SEQUENCE_RULES = [
+    {"id": "seq.exfiltration", "labels": ["pii", "secret", "credential"], "appliesTo": {"egress": True}},
+    {"id": "seq.untrusted-execution", "labels": ["untrusted"], "appliesTo": {"types": ["execute"]}},
+]
+
+
+def _sequence_applies(rule: dict, definition: dict) -> bool:
+    applies = rule.get("appliesTo")
+    if not isinstance(applies, dict):
+        return True
+    if "types" in applies and definition["type"] not in applies["types"]:
+        return False
+    if "egress" in applies and definition["egress"] != applies["egress"]:
+        return False
+    if "destructive" in applies and definition["destructive"] != applies["destructive"]:
+        return False
+    if "riskLevels" in applies and definition["riskLevel"] not in applies["riskLevels"]:
+        return False
+    if "tags" in applies:
+        action_tags = definition.get("tags", [])
+        if not any(tag in action_tags for tag in applies["tags"]):
+            return False
+    return True
+
+
+def _sequence_hit(config: dict, definition: dict, session_labels: list[str]):
+    seq = config.get("sequence")
+    if not isinstance(seq, dict):
+        return None
+    rules = seq.get("rules")
+    if rules is None:
+        rules = DEFAULT_SEQUENCE_RULES
+    if not isinstance(rules, list):
+        return None
+    labels = [str(label).strip()[:64] for label in session_labels if isinstance(label, str) and str(label).strip()]
+    if not labels:
+        return None
+    for rule in rules:
+        if not isinstance(rule, dict):
+            continue
+        rule_labels = rule.get("labels") if isinstance(rule.get("labels"), list) else []
+        matched = [label for label in labels if label in rule_labels]
+        if not matched:
+            continue
+        if not _sequence_applies(rule, definition):
+            continue
+        return rule.get("id")
+    return None
+
+
 def normalize_params(raw) -> dict:
     if raw is UNSET:
         return {}
@@ -400,8 +457,13 @@ def normalize_params(raw) -> dict:
     return parsed
 
 
-def guard_decision(config: dict, action_id: str, raw_params, now_ms: float) -> dict:
-    """Return the guard decision summary: {verdict, code, redline, sequence}."""
+def guard_decision(config: dict, action_id: str, raw_params, now_ms: float, session_labels=None) -> dict:
+    """Return the guard decision summary: {verdict, code, redline, sequence}.
+
+    `session_labels` is the host's tag taint (TrustGate session tags). The guard's
+    value-taint tracker is empty in a pure evaluation; only session labels can
+    trigger sequence rules here (shared tag-taint model, omni-guard 0.5.0).
+    """
     action = action_id if isinstance(action_id, str) else ""
     definition, known = _resolve_action(config, action)
     if config.get("eStop") is True:
@@ -415,8 +477,11 @@ def guard_decision(config: dict, action_id: str, raw_params, now_ms: float) -> d
     redline = detect_redline(action, definition, known, params, egress_allowed, roots)
     if redline is not None:
         return {"verdict": "block", "code": "SEC_REDLINE_BLOCKED", "redline": redline, "sequence": None}
-    # The guard's value-taint tracker is empty during TrustGate's pure evaluation;
-    # the sequence layer cannot fire (TrustGate's own L4 is the taint authority).
+    # Shared tag-taint: session labels (TrustGate's session tags) are evaluated by
+    # the same sequence rules; the value-taint tracker is empty in pure evaluation.
+    sequence_rule = _sequence_hit(config, definition, session_labels if isinstance(session_labels, list) else [])
+    if sequence_rule is not None:
+        return {"verdict": "block", "code": "SEC_SEQUENCE_BLOCKED", "redline": None, "sequence": sequence_rule}
     if config.get("connectedServices") is not None:
         connected = config.get("connectedServices")
         if not isinstance(connected, list) or definition["service"] not in connected:
@@ -478,9 +543,16 @@ def derive_guard_config(policy: dict) -> dict:
             "egress": atype == "send" or "egress" in tags,
             "destructive": "destructive" in tags or bool(re.search(r"(delete|remove|destroy|wipe|shred|drop)", tool.lower())),
         }
+        if isinstance(definition.get("tags"), list):
+            action_tags = []
+            for tag in definition["tags"]:
+                tag = str(tag)
+                if tag not in action_tags:
+                    action_tags.append(tag)
+            action["tags"] = action_tags
         override = overrides.get(tool)
         if isinstance(override, dict):
-            for k in ("type", "riskLevel", "reversibility", "egress", "destructive"):
+            for k in ("type", "riskLevel", "reversibility", "egress", "destructive", "tags"):
                 if k in override:
                     action[k] = override[k]
         actions.append(action)
@@ -497,6 +569,19 @@ def derive_guard_config(policy: dict) -> dict:
         config["eStop"] = g["eStop"]
     if isinstance(g.get("rules"), list):
         config["rules"] = g["rules"]
+    if isinstance(policy.get("sequence"), list) and policy["sequence"]:
+        config["sequence"] = {
+            "sources": {},
+            "rules": [
+                {
+                    "id": f"tg.sequence.{index + 1}",
+                    "labelKey": "sequence.trustgate",
+                    "labels": list(rule["after"]),
+                    "appliesTo": {"tags": list(rule["denyTags"])},
+                }
+                for index, rule in enumerate(policy["sequence"])
+            ],
+        }
     return config
 
 
@@ -506,7 +591,7 @@ def _check_vectors(path: str) -> int:
     vectors = json.loads(Path(path).read_text(encoding="utf-8"))
     failures = []
     for vector in vectors:
-        got = guard_decision(vector["config"], vector["action"], vector.get("params", UNSET), vector.get("nowMs", 0))
+        got = guard_decision(vector["config"], vector["action"], vector.get("params", UNSET), vector.get("nowMs", 0), vector.get("sessionLabels", []))
         if got != vector["expected"]:
             failures.append({"id": vector["id"], "expected": vector["expected"], "got": got})
     if failures:

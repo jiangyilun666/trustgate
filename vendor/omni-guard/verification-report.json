@@ -2,14 +2,14 @@
   "reportSchemaVersion": 1,
   "tool": {
     "name": "omni-guard",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "license": "Apache-2.0"
   },
   "title": "omni-guard bounded verification report",
   "kind": "bounded-verification-report",
-  "generatedAt": "2026-12-22T10:34:59.407Z",
+  "generatedAt": "2026-12-22T11:52:44.306Z",
   "nodeVersion": "v24.21.0",
-  "gitCommit": "77ae57e",
+  "gitCommit": "6c86bdf",
   "summary": {
     "ok": true,
     "bounded": true,
@@ -45,7 +45,7 @@
       "The approval state machine uses a real createGuard with approvalTtlMs = 1000 ms and an injectable clock; the red-line re-check scenario uses a host-supplied mutable ActionCatalog wrapper that swaps one action definition between call and execute; the state-binding scenario binds a confirmation approval to state digest state-a and executes with state-a (matching) or state-b (stale).",
       "A red-line, sequence-rule or e-stop hit is allowed to take precedence over the layer under test; properties about a layer state that assumption explicitly in their premise.",
       "The reference pipeline used to demonstrate mutant non-vacuity is a copy of the authorize layer order with mutation switches; its unmutated output is compared with the real authorize on all 92,160 states (0 mismatches in the generated report).",
-      "Default sequence rules (seq.exfiltration, seq.untrusted-execution) are the only sequence rules modeled symbolically; custom rules are exercised by tests, not by the rule model."
+      "Default sequence rules (seq.exfiltration, seq.untrusted-execution) are the only sequence rules modeled symbolically; custom rules, session labels (TaintTracker.setSessionLabels) and tag-based rule conditions (appliesTo.tags) are exercised by tests, not by the rule model."
     ],
     "outOfScope": [
       "Hosts that bypass the guard, call handlers directly, or invoke approve/execute from an untrusted path.",
@@ -649,5 +649,5 @@
       "Only generatedAt, nodeVersion and gitCommit are volatile; they are excluded from contentDigest. Regenerating on another machine/time changes only those fields."
     ]
   },
-  "contentDigest": "36bbdbb5f0cc85d16cf350def366d850b956ae711818369a132c06f8798c569f"
+  "contentDigest": "b62ab9d25846cf0c07a38f89d915a22b96b21bd902425073059c478f8d45e992"
 }

@@ -1,3 +1,9 @@
+## 0.4.0 — 2026-12-22
+
+- **Shared tag-taint model** with omni-guard 0.5.0: `--guard` now copies policy tags into guard `ActionDef.tags` and derives guard sequence rules from `policy.sequence` (`after` → labels, `denyTags` → `appliesTo.tags`); gateway and Node/browser/Python verifiers pass TrustGate's current session taints via `TaintTracker.setSessionLabels`. Guard re-evaluates L4 tag taint with the same sequence engine; base L4 remains authoritative and guard can only tighten. Guard value-taint tracker remains empty (not fed); custom tag rules/session labels are test-covered, not in omni-guard's symbolic model.
+- **Differential tests**: `test/shared-taint.test.mjs` checks guard sequence block ↔ TrustGate L4 block over 7 taint sets × 6 tools and a custom rule; derivation parity extended to tags/sequence. Conformance vectors 61 → 72. Tests 39 → 42.
+- **Vendored kernel**: omni-guard 0.5.0 (`b62ab9d2…` report digest); pin/version/docs updated. Demo regenerated; Node/Python 11/11, 7/7 tamper. Version 0.4.0.
+
 ## 0.3.0 — 2026-12-22
 
 - **Single artifact (`--guard`)**: derive the omni-guard config deterministically from the TrustGate policy snapshot (`src/guard-policy.mjs`); `agent-default.json` carries `guard.allowedRoots`; `evidence.guard.source = "policy"`, verifiers re-derive and reject drift (`E_GUARD_POLICY_DRIFT`). Explicit `--guard-config` (`source:"file"`) remains supported. `guardNowMs` is pinned to the receipt timestamp so time-based guard rules replay deterministically.
@@ -9,8 +15,8 @@
 
 ## 0.2.0 — 2026-12-22
 
-- **Verified guard layer (`--guard-config`)**: optional fail-closed omni-guard 0.4.0 layer over `tools/call`. Guard can block (`GUARD_BLOCKED`, layer 3), escalate a base allow to `APPROVAL_REQUIRED` (honouring a valid signed approval), or leave the base decision unchanged; base deny always wins. `evidence.guard` binds the guard config digest and the pinned bounded-verification attestation (`contentDigest 36bbdbb5…`); `receipt.guard` is hash-chained and signed. Node/browser verifier re-executes the vendored guard kernel; Python checks the binding/attestation and composes the recorded verdict (documented limit).
-- **Vendored kernel**: compiled omni-guard 0.4.0 kernel under `vendor/omni-guard/` (source commit `d8ac5c7`, license Apache-2.0, provenance in `VENDORED.md`), pinned in `src/guard-attestation.mjs`.
+- **Verified guard layer (`--guard-config`)**: optional fail-closed omni-guard 0.5.0 layer over `tools/call`. Guard can block (`GUARD_BLOCKED`, layer 3), escalate a base allow to `APPROVAL_REQUIRED` (honouring a valid signed approval), or leave the base decision unchanged; base deny always wins. `evidence.guard` binds the guard config digest and the pinned bounded-verification attestation (`contentDigest b62ab9d2…`); `receipt.guard` is hash-chained and signed. Node/browser verifier re-executes the vendored guard kernel; Python checks the binding/attestation and composes the recorded verdict (documented limit).
+- **Vendored kernel**: compiled omni-guard 0.5.0 kernel under `vendor/omni-guard/` (source commit `d8ac5c7`, license Apache-2.0, provenance in `VENDORED.md`), pinned in `src/guard-attestation.mjs`.
 - **Demo**: `demo/run-demo.mjs` now runs with `policies/verified-agent.guard.json`; the 11 demo decisions are unchanged, evidence gains guard verdicts, and both Node and Python verify the new fields. New `test/guard.test.mjs` covers normal layer, guard-only veto, escalation + approval, tamper rejection and Python agreement.
 - **Docs**: README verified-guard section & limits, SPEC §15, THREAT-MODEL guard section, site rebuild (browser verifier re-evaluates the guard kernel too; `_site` includes vendor modules).
 - Tests: 24 → 27; version 0.2.0. **Honest limit unchanged**: omni-guard's verification is bounded over its declared finite domain, not a universal proof; Python does not re-execute the JS kernel.

@@ -100,10 +100,10 @@ test('verified guard layer: decisions, receipts and evidence bind the vendored o
     await gw.close();
     const evidence = JSON.parse(readFileSync(gw.paths.evidence, 'utf8'));
     assert.equal(evidence.guard.format, 'omni-guard.binding/v1');
-    assert.equal(evidence.guard.version, '0.4.0');
+    assert.equal(evidence.guard.version, '0.5.0');
     assert.equal(evidence.guard.attestation.bounded, true);
     assert.equal(evidence.guard.attestation.overallOk, true);
-    assert.equal(evidence.guard.attestation.contentDigest, '36bbdbb5f0cc85d16cf350def366d850b956ae711818369a132c06f8798c569f');
+    assert.equal(evidence.guard.attestation.contentDigest, 'b62ab9d25846cf0c07a38f89d915a22b96b21bd902425073059c478f8d45e992');
     assert.equal(evidence.receipts.length, 4);
     assert.ok(evidence.receipts.every((r) => r.guard && typeof r.guard.verdict === 'string'));
     assert.equal(evidence.receipts[0].guard.verdict, 'allow');
@@ -250,7 +250,7 @@ test('verified guard layer cannot loosen TrustGate L4 taint or e-stop: base deny
     assert.equal(contacts.error, undefined);
     // TrustGate L4 blocks read-then-egress; guard would say approve, but base deny wins.
     const email = await gw.tool('email.send', { to: 'alice@example.com', subject: 's', body: 'b' });
-    assert.deepEqual([email.error.data.code, email.error.data.layer, email.error.data.guard.verdict], ['SEC_SEQUENCE_BLOCKED', 4, 'approve']);
+    assert.deepEqual([email.error.data.code, email.error.data.layer, email.error.data.guard.verdict], ['SEC_SEQUENCE_BLOCKED', 4, 'block']);
     writeFileSync(gw.paths.stop, 'stop\n');
     const read = await gw.tool('filesystem.read', { path: 'notes/weekly.md' });
     assert.deepEqual([read.error.data.code, read.error.data.layer, read.error.data.guard.verdict], ['E_STOP', 1, 'allow']);
@@ -259,7 +259,7 @@ test('verified guard layer cannot loosen TrustGate L4 taint or e-stop: base deny
     const evidence = JSON.parse(readFileSync(gw.paths.evidence, 'utf8'));
     assert.equal(evidence.guard.source, 'policy');
     assert.deepEqual(evidence.receipts.map((r) => [r.code, r.layer, r.guard.verdict]), [
-      ['ALLOW', 6, 'allow'], ['SEC_SEQUENCE_BLOCKED', 4, 'approve'], ['E_STOP', 1, 'allow'],
+      ['ALLOW', 6, 'allow'], ['SEC_SEQUENCE_BLOCKED', 4, 'block'], ['E_STOP', 1, 'allow'],
     ]);
     const verified = await verifyEvidence(evidence, { publicKey: issuerPub.publicKey, requireSignature: true });
     assert.equal(verified.ok, true, JSON.stringify(verified.errors));
@@ -321,7 +321,7 @@ test('MCP meta tool: trustgate_guard_attestation is listed with guard, answered 
     assert.equal(meta.error, undefined);
     const payload = JSON.parse(meta.result.content[0].text);
     assert.equal(payload.format, 'trustgate.guard_attestation/v1');
-    assert.equal(payload.guardVersion, '0.4.0');
+    assert.equal(payload.guardVersion, '0.5.0');
     assert.equal(payload.source, 'policy');
     assert.match(payload.configDigest, /^[0-9a-f]{64}$/);
     assert.equal(payload.verification.contentDigest, GUARD_ATTESTATION_PIN.contentDigest);

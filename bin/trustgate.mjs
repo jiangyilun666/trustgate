@@ -19,7 +19,7 @@ import { readPending, appendJsonl } from '../src/store.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 const DEFAULTS = {
   audit: 'trustgate-audit.jsonl',
   evidence: 'trustgate-evidence.json',

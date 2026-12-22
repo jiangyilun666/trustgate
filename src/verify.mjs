@@ -225,6 +225,7 @@ export async function verifyEvidence(bundle, options = {}) {
         });
         if (guardKernel) {
           guardNowMs = Date.parse(r.ts);
+          if (guardKernel.taint) guardKernel.taint.setSessionLabels(taints);
           const gd = guardKernel.evaluate(c.tool, argsNow);
           const gs = summarizeGuardDecision(gd);
           if (canonical(gs) !== canonical(r.guard === undefined ? null : r.guard)) {

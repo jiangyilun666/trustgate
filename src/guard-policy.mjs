@@ -42,9 +42,10 @@ export function deriveGuardConfig(policy) {
       egress: type === 'send' || tags.includes('egress'),
       destructive: tags.includes('destructive') || /(delete|remove|destroy|wipe|shred|drop)/.test(tool.toLowerCase()),
     };
+    if (Array.isArray(def.tags)) action.tags = [...new Set(def.tags.map((t) => String(t)))];
     if (isObj(overrides[tool])) {
       const o = overrides[tool];
-      for (const k of ['type', 'riskLevel', 'reversibility', 'egress', 'destructive']) {
+      for (const k of ['type', 'riskLevel', 'reversibility', 'egress', 'destructive', 'tags']) {
         if (o[k] !== undefined) action[k] = o[k];
       }
     }
@@ -57,5 +58,19 @@ export function deriveGuardConfig(policy) {
   if (Array.isArray(g.connectedServices)) config.connectedServices = [...g.connectedServices];
   if (typeof g.eStop === 'boolean') config.eStop = g.eStop;
   if (Array.isArray(g.rules)) config.rules = g.rules;
+  // Shared tag-taint model (omni-guard 0.5.0): TrustGate's policy.sequence rules
+  // (after tags -> denyTags) are re-expressed as guard tag rules over the same
+  // tags; TrustGate passes its session taints via TaintTracker.setSessionLabels.
+  if (Array.isArray(policy.sequence) && policy.sequence.length > 0) {
+    config.sequence = {
+      sources: {},
+      rules: policy.sequence.map((rule, index) => ({
+        id: `tg.sequence.${index + 1}`,
+        labelKey: 'sequence.trustgate',
+        labels: [...rule.after],
+        appliesTo: { tags: [...rule.denyTags] },
+      })),
+    };
+  }
   return config;
 }

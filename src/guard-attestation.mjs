@@ -4,8 +4,8 @@
 // vendor/omni-guard/verification-report.json (tests assert that).
 export const GUARD_ATTESTATION_PIN = Object.freeze({
   format: 'omni-guard.attestation/v1',
-  version: '0.4.0',
-  contentDigest: '36bbdbb5f0cc85d16cf350def366d850b956ae711818369a132c06f8798c569f',
+  version: '0.5.0',
+  contentDigest: 'b62ab9d25846cf0c07a38f89d915a22b96b21bd902425073059c478f8d45e992',
   bounded: true,
   overallOk: true,
   checkedStates: 92160,

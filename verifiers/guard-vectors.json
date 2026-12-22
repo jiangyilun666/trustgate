@@ -9,7 +9,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "read"
+          ]
         },
         {
           "id": "filesystem.write",
@@ -17,7 +20,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "write"
+          ]
         },
         {
           "id": "contacts.read",
@@ -25,7 +31,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "pii_read"
+          ]
         },
         {
           "id": "email.send",
@@ -33,7 +42,11 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress",
+            "irreversible"
+          ]
         },
         {
           "id": "http.request",
@@ -41,7 +54,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress"
+          ]
         },
         {
           "id": "shell.exec",
@@ -49,13 +65,45 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "exec"
+          ]
         }
       ],
       "allowedRoots": [
         "notes",
         "reports"
-      ]
+      ],
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
     },
     "action": "filesystem.read",
     "nowMs": 1700000000000,
@@ -79,7 +127,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "read"
+          ]
         },
         {
           "id": "filesystem.write",
@@ -87,7 +138,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "write"
+          ]
         },
         {
           "id": "contacts.read",
@@ -95,7 +149,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "pii_read"
+          ]
         },
         {
           "id": "email.send",
@@ -103,7 +160,11 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress",
+            "irreversible"
+          ]
         },
         {
           "id": "http.request",
@@ -111,7 +172,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress"
+          ]
         },
         {
           "id": "shell.exec",
@@ -119,13 +183,45 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "exec"
+          ]
         }
       ],
       "allowedRoots": [
         "notes",
         "reports"
-      ]
+      ],
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
     },
     "action": "filesystem.read",
     "nowMs": 1700000000000,
@@ -149,7 +245,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "read"
+          ]
         },
         {
           "id": "filesystem.write",
@@ -157,7 +256,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "write"
+          ]
         },
         {
           "id": "contacts.read",
@@ -165,7 +267,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "pii_read"
+          ]
         },
         {
           "id": "email.send",
@@ -173,7 +278,11 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress",
+            "irreversible"
+          ]
         },
         {
           "id": "http.request",
@@ -181,7 +290,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress"
+          ]
         },
         {
           "id": "shell.exec",
@@ -189,13 +301,45 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "exec"
+          ]
         }
       ],
       "allowedRoots": [
         "notes",
         "reports"
-      ]
+      ],
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
     },
     "action": "filesystem.write",
     "nowMs": 1700000000000,
@@ -220,7 +364,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "read"
+          ]
         },
         {
           "id": "filesystem.write",
@@ -228,7 +375,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "write"
+          ]
         },
         {
           "id": "contacts.read",
@@ -236,7 +386,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "pii_read"
+          ]
         },
         {
           "id": "email.send",
@@ -244,7 +397,11 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress",
+            "irreversible"
+          ]
         },
         {
           "id": "http.request",
@@ -252,7 +409,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress"
+          ]
         },
         {
           "id": "shell.exec",
@@ -260,13 +420,45 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "exec"
+          ]
         }
       ],
       "allowedRoots": [
         "notes",
         "reports"
-      ]
+      ],
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
     },
     "action": "contacts.read",
     "nowMs": 1700000000000,
@@ -290,7 +482,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "read"
+          ]
         },
         {
           "id": "filesystem.write",
@@ -298,7 +493,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "write"
+          ]
         },
         {
           "id": "contacts.read",
@@ -306,7 +504,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "pii_read"
+          ]
         },
         {
           "id": "email.send",
@@ -314,7 +515,11 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress",
+            "irreversible"
+          ]
         },
         {
           "id": "http.request",
@@ -322,7 +527,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress"
+          ]
         },
         {
           "id": "shell.exec",
@@ -330,13 +538,45 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "exec"
+          ]
         }
       ],
       "allowedRoots": [
         "notes",
         "reports"
-      ]
+      ],
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
     },
     "action": "email.send",
     "nowMs": 1700000000000,
@@ -361,7 +601,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "read"
+          ]
         },
         {
           "id": "filesystem.write",
@@ -369,7 +612,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "write"
+          ]
         },
         {
           "id": "contacts.read",
@@ -377,7 +623,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "pii_read"
+          ]
         },
         {
           "id": "email.send",
@@ -385,7 +634,11 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress",
+            "irreversible"
+          ]
         },
         {
           "id": "http.request",
@@ -393,7 +646,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress"
+          ]
         },
         {
           "id": "shell.exec",
@@ -401,13 +657,45 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "exec"
+          ]
         }
       ],
       "allowedRoots": [
         "notes",
         "reports"
-      ]
+      ],
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
     },
     "action": "shell.exec",
     "nowMs": 1700000000000,
@@ -431,7 +719,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "read"
+          ]
         },
         {
           "id": "filesystem.write",
@@ -439,7 +730,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "write"
+          ]
         },
         {
           "id": "contacts.read",
@@ -447,7 +741,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "pii_read"
+          ]
         },
         {
           "id": "email.send",
@@ -455,7 +752,11 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress",
+            "irreversible"
+          ]
         },
         {
           "id": "http.request",
@@ -463,7 +764,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress"
+          ]
         },
         {
           "id": "shell.exec",
@@ -471,13 +775,45 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "exec"
+          ]
         }
       ],
       "allowedRoots": [
         "notes",
         "reports"
-      ]
+      ],
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
     },
     "action": "http.request",
     "nowMs": 1700000000000,
@@ -501,7 +837,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "read"
+          ]
         },
         {
           "id": "filesystem.write",
@@ -509,7 +848,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "write"
+          ]
         },
         {
           "id": "contacts.read",
@@ -517,7 +859,10 @@
           "riskLevel": "low",
           "reversibility": "reversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "pii_read"
+          ]
         },
         {
           "id": "email.send",
@@ -525,7 +870,11 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress",
+            "irreversible"
+          ]
         },
         {
           "id": "http.request",
@@ -533,7 +882,10 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": true,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "egress"
+          ]
         },
         {
           "id": "shell.exec",
@@ -541,13 +893,45 @@
           "riskLevel": "high",
           "reversibility": "irreversible",
           "egress": false,
-          "destructive": false
+          "destructive": false,
+          "tags": [
+            "exec"
+          ]
         }
       ],
       "allowedRoots": [
         "notes",
         "reports"
-      ]
+      ],
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
     },
     "action": "db.query",
     "nowMs": 1700000000000,
@@ -6051,5 +6435,1041 @@
     "params": {
       "x": 1
     }
+  },
+  {
+    "id": "62: tag rule: pii_read + egress blocked",
+    "config": {
+      "actions": [
+        {
+          "id": "contacts.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "pii_read",
+            "read"
+          ]
+        },
+        {
+          "id": "secret.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "secret_read"
+          ]
+        },
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "tags": [
+            "egress",
+            "send"
+          ]
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true,
+          "tags": [
+            "read",
+            "egress"
+          ]
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "write"
+          ]
+        }
+      ],
+      "egressEnabled": true,
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "action": "email.send",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "block",
+      "code": "SEC_SEQUENCE_BLOCKED",
+      "redline": null,
+      "sequence": "tg.sequence.1"
+    },
+    "params": {
+      "to": "a@b.c",
+      "body": "hi"
+    },
+    "sessionLabels": [
+      "pii_read"
+    ]
+  },
+  {
+    "id": "63: tag rule: pii_read + egress http blocked",
+    "config": {
+      "actions": [
+        {
+          "id": "contacts.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "pii_read",
+            "read"
+          ]
+        },
+        {
+          "id": "secret.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "secret_read"
+          ]
+        },
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "tags": [
+            "egress",
+            "send"
+          ]
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true,
+          "tags": [
+            "read",
+            "egress"
+          ]
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "write"
+          ]
+        }
+      ],
+      "egressEnabled": true,
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "action": "http.get",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "block",
+      "code": "SEC_SEQUENCE_BLOCKED",
+      "redline": null,
+      "sequence": "tg.sequence.1"
+    },
+    "params": {
+      "url": "https://example.com"
+    },
+    "sessionLabels": [
+      "pii_read"
+    ]
+  },
+  {
+    "id": "64: tag rule: pii_read + non-egress allowed",
+    "config": {
+      "actions": [
+        {
+          "id": "contacts.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "pii_read",
+            "read"
+          ]
+        },
+        {
+          "id": "secret.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "secret_read"
+          ]
+        },
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "tags": [
+            "egress",
+            "send"
+          ]
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true,
+          "tags": [
+            "read",
+            "egress"
+          ]
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "write"
+          ]
+        }
+      ],
+      "egressEnabled": true,
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "action": "calendar.create",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "allow",
+      "code": null,
+      "redline": null,
+      "sequence": null
+    },
+    "params": {
+      "title": "x"
+    },
+    "sessionLabels": [
+      "pii_read"
+    ]
+  },
+  {
+    "id": "65: tag rule: no session label allowed",
+    "config": {
+      "actions": [
+        {
+          "id": "contacts.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "pii_read",
+            "read"
+          ]
+        },
+        {
+          "id": "secret.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "secret_read"
+          ]
+        },
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "tags": [
+            "egress",
+            "send"
+          ]
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true,
+          "tags": [
+            "read",
+            "egress"
+          ]
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "write"
+          ]
+        }
+      ],
+      "egressEnabled": true,
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "action": "email.send",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "approve",
+      "code": null,
+      "redline": null,
+      "sequence": null
+    },
+    "params": {
+      "to": "a@b.c",
+      "body": "hi"
+    }
+  },
+  {
+    "id": "66: tag rule: secret_read + egress blocked",
+    "config": {
+      "actions": [
+        {
+          "id": "contacts.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "pii_read",
+            "read"
+          ]
+        },
+        {
+          "id": "secret.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "secret_read"
+          ]
+        },
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "tags": [
+            "egress",
+            "send"
+          ]
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true,
+          "tags": [
+            "read",
+            "egress"
+          ]
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "write"
+          ]
+        }
+      ],
+      "egressEnabled": true,
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "action": "email.send",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "block",
+      "code": "SEC_SEQUENCE_BLOCKED",
+      "redline": null,
+      "sequence": "tg.sequence.2"
+    },
+    "params": {
+      "to": "a@b.c"
+    },
+    "sessionLabels": [
+      "secret_read"
+    ]
+  },
+  {
+    "id": "67: tag rule: unrelated session label allowed",
+    "config": {
+      "actions": [
+        {
+          "id": "contacts.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "pii_read",
+            "read"
+          ]
+        },
+        {
+          "id": "secret.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "secret_read"
+          ]
+        },
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "tags": [
+            "egress",
+            "send"
+          ]
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true,
+          "tags": [
+            "read",
+            "egress"
+          ]
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "write"
+          ]
+        }
+      ],
+      "egressEnabled": true,
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "action": "email.send",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "approve",
+      "code": null,
+      "redline": null,
+      "sequence": null
+    },
+    "params": {
+      "to": "a@b.c"
+    },
+    "sessionLabels": [
+      "read"
+    ]
+  },
+  {
+    "id": "68: tag rule: egress action without tags not blocked",
+    "config": {
+      "actions": [
+        {
+          "id": "contacts.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "pii_read",
+            "read"
+          ]
+        },
+        {
+          "id": "secret.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "secret_read"
+          ]
+        },
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "tags": []
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true,
+          "tags": [
+            "read",
+            "egress"
+          ]
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "write"
+          ]
+        }
+      ],
+      "egressEnabled": true,
+      "sequence": {
+        "sources": {},
+        "rules": [
+          {
+            "id": "tg.sequence.1",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "pii_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          },
+          {
+            "id": "tg.sequence.2",
+            "labelKey": "sequence.trustgate",
+            "labels": [
+              "secret_read"
+            ],
+            "appliesTo": {
+              "tags": [
+                "egress"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "action": "email.send",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "approve",
+      "code": null,
+      "redline": null,
+      "sequence": null
+    },
+    "params": {
+      "to": "a@b.c"
+    },
+    "sessionLabels": [
+      "pii_read"
+    ]
+  },
+  {
+    "id": "69: default rule: session pii + egress blocked",
+    "config": {
+      "actions": [
+        {
+          "id": "contacts.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "pii_read",
+            "read"
+          ]
+        },
+        {
+          "id": "secret.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "secret_read"
+          ]
+        },
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "tags": [
+            "egress",
+            "send"
+          ]
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true,
+          "tags": [
+            "read",
+            "egress"
+          ]
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "write"
+          ]
+        }
+      ],
+      "egressEnabled": true,
+      "sequence": {
+        "sources": {}
+      }
+    },
+    "action": "email.send",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "block",
+      "code": "SEC_SEQUENCE_BLOCKED",
+      "redline": null,
+      "sequence": "seq.exfiltration"
+    },
+    "params": {
+      "to": "a@b.c"
+    },
+    "sessionLabels": [
+      "pii"
+    ]
+  },
+  {
+    "id": "70: default rule: session pii_read not a default label",
+    "config": {
+      "actions": [
+        {
+          "id": "contacts.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "pii_read",
+            "read"
+          ]
+        },
+        {
+          "id": "secret.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "secret_read"
+          ]
+        },
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "tags": [
+            "egress",
+            "send"
+          ]
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true,
+          "tags": [
+            "read",
+            "egress"
+          ]
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "write"
+          ]
+        }
+      ],
+      "egressEnabled": true,
+      "sequence": {
+        "sources": {}
+      }
+    },
+    "action": "email.send",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "approve",
+      "code": null,
+      "redline": null,
+      "sequence": null
+    },
+    "params": {
+      "to": "a@b.c"
+    },
+    "sessionLabels": [
+      "pii_read"
+    ]
+  },
+  {
+    "id": "71: default rule: session untrusted + execute blocked",
+    "config": {
+      "actions": [
+        {
+          "id": "contacts.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "pii_read",
+            "read"
+          ]
+        },
+        {
+          "id": "secret.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "secret_read"
+          ]
+        },
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "tags": [
+            "egress",
+            "send"
+          ]
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true,
+          "tags": [
+            "read",
+            "egress"
+          ]
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "write"
+          ]
+        }
+      ],
+      "egressEnabled": true,
+      "sequence": {
+        "sources": {}
+      }
+    },
+    "action": "shell.exec",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "block",
+      "code": "SEC_SEQUENCE_BLOCKED",
+      "redline": null,
+      "sequence": "seq.untrusted-execution"
+    },
+    "params": {
+      "cmd": "ls"
+    },
+    "sessionLabels": [
+      "untrusted"
+    ]
+  },
+  {
+    "id": "72: default rule: session untrusted + read allowed",
+    "config": {
+      "actions": [
+        {
+          "id": "contacts.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "pii_read",
+            "read"
+          ]
+        },
+        {
+          "id": "secret.read",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "secret_read"
+          ]
+        },
+        {
+          "id": "email.send",
+          "type": "send",
+          "riskLevel": "high",
+          "reversibility": "irreversible",
+          "egress": true,
+          "tags": [
+            "egress",
+            "send"
+          ]
+        },
+        {
+          "id": "http.get",
+          "type": "read",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": true,
+          "tags": [
+            "read",
+            "egress"
+          ]
+        },
+        {
+          "id": "calendar.create",
+          "type": "write",
+          "riskLevel": "low",
+          "reversibility": "reversible",
+          "egress": false,
+          "tags": [
+            "write"
+          ]
+        }
+      ],
+      "egressEnabled": true,
+      "sequence": {
+        "sources": {}
+      }
+    },
+    "action": "contacts.read",
+    "nowMs": 1700000000000,
+    "expected": {
+      "verdict": "allow",
+      "code": null,
+      "redline": null,
+      "sequence": null
+    },
+    "params": {
+      "scope": "x"
+    },
+    "sessionLabels": [
+      "untrusted"
+    ]
   }
 ]

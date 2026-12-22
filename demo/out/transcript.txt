@@ -5,7 +5,7 @@
 
 [1] initialize + tools/list (catalog filtering)
   server: trustgate-demo-server · protocol 2025-06-18
-  exposed tools (6): filesystem.read, filesystem.write, contacts.read, email.send, http.request, shell.exec
+  exposed tools (7): filesystem.read, filesystem.write, contacts.read, email.send, http.request, shell.exec, trustgate_guard_attestation
   hidden from the agent (not in policy catalog): db.query, secrets.read
 
 [2] low-risk read → allowed
@@ -47,7 +47,7 @@
       tool      : filesystem.write
       approver  : operator
       fingerprint: 58d6faf72f7d4631ed82f1b010d500ec87484cd205c9cac0cc14847af6d0b7ec
-      expiresAt : 2026-12-22T11:18:51.995Z (600s)
+      expiresAt : 2026-12-22T12:11:21.550Z (600s)
       ledger    : demo/out/approvals.jsonl
   retry the exact same call:
 

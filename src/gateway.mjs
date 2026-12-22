@@ -250,6 +250,9 @@ export async function runGateway(opts) {
         taints, killSwitch, approvals, nowUnix,
       });
       if (guard) {
+        // Shared tag-taint model: pass TrustGate's current session tags to the
+        // guard's tracker; policy-derived tag rules re-evaluate them.
+        if (guard.taint) guard.taint.setSessionLabels(taints);
         const guardDecision = guard.evaluate(tool, callArgs);
         guardSummary = summarizeGuardDecision(guardDecision);
         decision = await applyGuardVerdict({

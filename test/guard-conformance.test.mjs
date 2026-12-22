@@ -11,15 +11,16 @@ import { canonical } from '../src/canonical.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const vectors = JSON.parse(readFileSync(resolve(ROOT, 'verifiers/guard-vectors.json'), 'utf8'));
 
-function summary(config, action, params, nowMs, omitParams) {
+function summary(config, action, params, nowMs, omitParams, sessionLabels = []) {
   const guard = createGuard({ ...config, now: () => nowMs });
+  if (guard.taint && sessionLabels.length > 0) guard.taint.setSessionLabels(sessionLabels);
   const d = omitParams ? guard.evaluate(action) : guard.evaluate(action, params);
   return { verdict: d.verdict, code: d.errorCode ?? null, redline: d.redline?.id ?? null, sequence: d.sequence?.ruleId ?? null };
 }
 
 test('guard conformance vectors: vendored JS kernel matches the committed expectations', () => {
   for (const v of vectors) {
-    const got = summary(v.config, v.action, v.params, v.nowMs, !('params' in v));
+    const got = summary(v.config, v.action, v.params, v.nowMs, !('params' in v), v.sessionLabels || []);
     assert.deepEqual(got, v.expected, v.id);
   }
   assert.ok(vectors.length >= 50);

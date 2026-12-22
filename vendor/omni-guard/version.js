@@ -3,4 +3,4 @@
  * `test/report.test.ts` asserts they match so the verification report cannot
  * drift from the package version.
  */
-export const OMNI_GUARD_VERSION = '0.4.0';
+export const OMNI_GUARD_VERSION = '0.5.0';
