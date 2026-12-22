@@ -16,8 +16,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const issuerPub = JSON.parse(readFileSync(resolve(ROOT, 'keys/issuer.pub.json'), 'utf8'));
 const GUARD_CONFIG = resolve(ROOT, 'policies/verified-agent.guard.json');
 
-function pyVerify(file) {
-  const r = spawnSync('python', ['verifiers/verify.py', '--evidence', file, '--public-key', 'keys/issuer.pub.json', '--json'], { cwd: ROOT, encoding: 'utf8' });
+function pyVerify(file, extra = []) {
+  const r = spawnSync('python', ['verifiers/verify.py', '--evidence', file, '--public-key', 'keys/issuer.pub.json', '--json', ...extra], { cwd: ROOT, encoding: 'utf8' });
   try { return JSON.parse(r.stdout); } catch { return { ok: false, errors: [{ code: 'E_PYVERIFIER', message: (r.stderr || r.stdout || '').slice(0, 400) }] }; }
 }
 
@@ -269,6 +269,38 @@ test('verified guard layer cannot loosen TrustGate L4 taint or e-stop: base deny
     const py = pyVerify(pyFile);
     assert.equal(py.ok, true, JSON.stringify(py.errors));
     assert.equal(py.checks.guard, true);
+  } finally {
+    try { rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+});
+
+test('Python and Node verifiers recompute the guard verdict: a tampered recorded verdict on a base-deny receipt is rejected', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'trustgate-guard-recompute-'));
+  const gw = startGateway(tmp, ['--guard']);
+  try {
+    await init(gw);
+    const ssh = await gw.tool('filesystem.read', { path: '/home/agent/.ssh/id_rsa' });
+    assert.equal(ssh.error.data.code, 'RED_LINE_DENIED');
+    await gw.close();
+    const evidence = JSON.parse(readFileSync(gw.paths.evidence, 'utf8'));
+    const r0 = evidence.receipts[0];
+    assert.equal(r0.guard.verdict, 'block');
+    assert.equal(r0.guard.redline, 'redline.outside-sandbox');
+    // Tamper only the recorded guard verdict (base deny is unchanged), recompute
+    // the receipt hash chain, and drop the signature so only replay can catch it.
+    r0.guard = { verdict: 'allow', code: null, redline: null, sequence: null };
+    const body = { ...r0 }; delete body.hash;
+    r0.hash = await sha256Hex(canonical(body));
+    evidence.chainHead = r0.hash;
+    delete evidence.signature;
+    const node = await verifyEvidence(evidence, { publicKey: issuerPub.publicKey, requireSignature: false });
+    assert.equal(node.ok, false);
+    assert.ok(node.errors.some((e) => e.code === 'E_GUARD_REPLAY'), JSON.stringify(node.errors.map((e) => e.code)));
+    const f = join(tmp, 'tampered-guard.json');
+    writeFileSync(f, JSON.stringify(evidence));
+    const py = pyVerify(f, ['--allow-unsigned']);
+    assert.equal(py.ok, false);
+    assert.ok(py.errors.some((e) => e.code === 'E_GUARD_REPLAY'), JSON.stringify(py.errors.map((e) => e.code)));
   } finally {
     try { rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }
   }

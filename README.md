@@ -56,7 +56,7 @@ node demo/tamper.mjs               # 7 种篡改 → 两个验证器 7/7 拒绝
 - **计数**：11 calls / 3 allow / 6 deny / 2 approval_required；证据里 1 条审批被使用。
 - **验证**：Node 验证器 `VERIFIED — 11/11 decisions reproduced`；独立 Python 验证器 `VERIFIED`（见 `demo/out/verify-node.json`、`verify-python.json`）。
 - **篡改**：改参数 / 改决定 / 改策略快照 / 删最后一条 / 断哈希链 / 改签名 / 移除审批 → **7/7 被 Node 与 Python 同时拒绝**（`demo/out/tamper-report.json`）。
-- **测试**：`node --test` → **33 passing**（策略引擎、审批绑定、gateway E2E、跨验证器与篡改、真实 filesystem 策略、verified-guard 层）。
+- **测试**：`node --test` → **34 passing**（策略引擎、审批绑定、gateway E2E、跨验证器与篡改、真实 filesystem 策略、verified-guard 层）。
 
 > 所有工具都是**模拟的**：`demo/mcp-server.mjs` 不读盘、不联网、不执行 shell。密钥是提交在仓库里的 **demo 密钥**，只用于复现演示。
 
@@ -267,7 +267,7 @@ TrustGate 只产出**它这一层**的决策证据（策略快照 + 调用 + 审
 - **不检测语义攻击**：不检测工具描述里的提示词注入、不判断业务后门、不做内容审核。上架前请配合 `agent-supply` 的静态审计。
 - **真实 server 必须写真实策略**：demo 策略的工具名是合成的；真实 server 的工具名 / 参数 / 数量随版本变化（官方 filesystem：0.2.0 = 9 个、2.5.0 = 18 个）。目录对不上会 fail-closed（这是保护，不是故障）；升级 server 后请同步策略。数组参数（如 `read_multiple_files.paths`）用 `regex` 规则。
 - **仅 stdio，v0.1**：Streamable HTTP / SSE、多租户、持久会话、管理界面、指标导出都在路线图上，尚未实现；没有第三方审计，不是标准、不是认证。
-- **合成 demo 与真实实测分开**：`demo/out/` 的全部工具是模拟的；`demo/real-filesystem/out/` 是官方 filesystem server 的真实运行（`.ssh/id_rsa` 是 decoy、不读真密钥）。测试数字（33 passing、7/7 篡改拒绝、真实实测 3/3 复现）来自本仓库当前运行结果，可复跑。
+- **合成 demo 与真实实测分开**：`demo/out/` 的全部工具是模拟的；`demo/real-filesystem/out/` 是官方 filesystem server 的真实运行（`.ssh/id_rsa` 是 decoy、不读真密钥）。测试数字（34 passing、7/7 篡改拒绝、真实实测 3/3 复现）来自本仓库当前运行结果，可复跑。
 
 完整边界：见 [SPEC.md](SPEC.md) §9 / [THREAT-MODEL.md](THREAT-MODEL.md) / [ARTICLE.md](ARTICLE.md) 第 3 节。
 
