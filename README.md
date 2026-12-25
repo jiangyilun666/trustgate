@@ -7,7 +7,7 @@
 **在线 Demo**：<https://aetherj.xin/trustgate/>　·　**技术长文**：[ARTICLE.md](ARTICLE.md)（[网页版](https://aetherj.xin/trustgate/article.html)）　·　**规范和威胁模型**：[SPEC.md](SPEC.md) · [THREAT-MODEL.md](THREAT-MODEL.md)　·　**发布文案**：[LAUNCH.md](LAUNCH.md)
 
 [![demo](https://img.shields.io/badge/demo-live-9fe6ff?style=flat-square)](https://aetherj.xin/trustgate/)
-[![version](https://img.shields.io/badge/version-v0.4.0-8bffe0?style=flat-square)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-v0.5.0-8bffe0?style=flat-square)](CHANGELOG.md)
 [![node](https://img.shields.io/badge/node-%E2%89%A520-ffd9a3?style=flat-square)](#quickstart)
 [![deps](https://img.shields.io/badge/runtime%20dependencies-0-9fe6ff?style=flat-square)](#quickstart)
 [![license](https://img.shields.io/badge/license-MIT-ffd9a3?style=flat-square)](LICENSE)
@@ -56,7 +56,7 @@ node demo/tamper.mjs               # 7 种篡改 → 两个验证器 7/7 拒绝
 - **计数**：11 calls / 3 allow / 6 deny / 2 approval_required；证据里 1 条审批被使用。
 - **验证**：Node 验证器 `VERIFIED — 11/11 decisions reproduced`；独立 Python 验证器 `VERIFIED`（见 `demo/out/verify-node.json`、`verify-python.json`）。
 - **篡改**：改参数 / 改决定 / 改策略快照 / 删最后一条 / 断哈希链 / 改签名 / 移除审批 → **7/7 被 Node 与 Python 同时拒绝**（`demo/out/tamper-report.json`）。
-- **测试**：`node --test` → **42 passing**（策略引擎、审批绑定、gateway E2E、跨验证器与篡改、真实 filesystem 策略、verified-guard 层）。
+- **测试**：`node --test` → **48 passing**（策略引擎、审批绑定、gateway E2E、跨验证器与篡改、真实 filesystem 策略、verified-guard 层）。
 
 > 所有工具都是**模拟的**：`demo/mcp-server.mjs` 不读盘、不联网、不执行 shell。密钥是提交在仓库里的 **demo 密钥**，只用于复现演示。
 
@@ -232,9 +232,22 @@ node bin/trustgate.mjs wrap --policy policies/agent-default.json \
 - **共享 tag-taint 模型（0.4.0，omni-guard 0.5.0）**：policy 的工具 tags 复制进 guard `ActionDef.tags`，`policy.sequence` 的 `after/denyTags` 重表达为 guard 序列规则 `{labels: after, appliesTo:{tags: denyTags}}`；gateway/验证器把 TrustGate 当前 session taints 传给 guard `TaintTracker.setSessionLabels`。因此 guard 用同一序引擎重算 L4 tag taint（base L4 仍是权威，guard 只能再收紧）。`test/shared-taint.test.mjs` 在 7 组 taint × 6 个工具与自定义规则上做差分，guard sequence 拦截与 TrustGate L4 拦截完全一致。guard 的 value-taint tracker 仍不喂（为空）；自定义 tag 规则/session labels 只由测试覆盖、**不在 omni-guard 符号模型中**（其 VERIFICATION.md 已写明）。
 - **MCP 元工具 `trustgate_guard_attestation`（启用 guard 时自动出现在 `tools/list`）**：只读、由网关本地应答、不转发给上游、不计入证据 calls。返回 guard 版本、source、configDigest，以及 `verification-report.json` 的 contentDigest / bounded / overallOk / 92,160 states / 11/11 / 6/6 / 12,592 / 9/9 / 3/3；这是把形式化验证 attestation 直接通过 MCP 协议暴露给客户端的方式。未启用 guard 时该工具不出现，直接调用在 L2 被 `TOOL_NOT_ALLOWED` 拒绝。它绕过 policy/审批（只读元信息，不是业务工具），不产生回执或上游调用。
 - **Python 也独立重算 guard 决策**：`verifiers/guard_eval.py` 是 omni-guard 0.5.0 `evaluate` 纯决策路径的独立 Python 实现（固定顺序策略、红线、自动审批规则、风险裁决；`guard.allowedRoots`/permissions/connected/egress 等）；`verifiers/verify.py` 用它对每个调用重算 guard verdict、与 `receipt.guard` 比对、再组合出最终决定。**72 条 conformance vectors**（`verifiers/guard-vectors.json`，由 vendored JS 内核生成；Node 与 Python 双方逐条比对）和 policy→guard 派生一致性测试钉住了两边的语义。仍**没有**在 Python 重放的是：guard 的 approval 状态机、audit 链、preview、MCP server 以及 value-taint tracker（TrustGate 不给 guard 喂 handler 结果，guard 的 taint tracker 为空；TrustGate 自己的 L4 tag taint 仍独立负责）。
-- **形式化的范围**：bound 来自 omni-guard 的 0.4.0 报告：策略 92,160 states、11/11；审批状态机 12,592 sequences / 50,368 transitions / 9/9 invariants / 3/3 negative controls；序列规则 3/3；mutants 6/6。**这是 declared finite domain 上的有界模型检查，不是对任意 MCP 调用/任意policy的通用证明**；TrustGate 的六层和 guard 的配置/映射仍由维护者负责。
+- **插件的边界**：插件在进程外运行但**不是沙箱**；插件真实性不在验证器重算范围内（只重算摘要 + 记录 verdict 的组合）；无 result hook；无远程插件/热加载；最多 8 个；插件失败会 fail-closed（可用性风险由部署承担）；config 进证据、不要放 secret。
+- **形式化的范围**：bound 来自 omni-guard 的 0.5.0 报告：策略 92,160 states、11/11；审批状态机 12,592 sequences / 50,368 transitions / 9/9 invariants / 3/3 negative controls；序列规则 3/3；mutants 6/6。**这是 declared finite domain 上的有界模型检查，不是对任意 MCP 调用/任意policy的通用证明**；TrustGate 的六层和 guard 的配置/映射仍由维护者负责。
 - **没有 guard config 时行为完全不变**：不加载 guard、不回放、不加字；现有证据与旧演示保持兼容（`demo` 现在默认带 guard 演示，见 `demo/out`；旧的 verify 结果仍只验证 TrustGate 层）。
 - 运行 `node bin/trustgate.mjs verify --evidence ... --public-key ...` 与 `python verifiers/verify.py ...` 都会显示 guard 检查项通过（attestation + 重新计算 guard 内核）。
+
+## External plugins（0.5.0）：可插拔安全中间件
+
+`trustgate wrap --plugin <manifest.json>`（可重复，最多 8 个）挂载**进程外**的 `trustgate.plugins/v1` 安全插件；`--plugin-config <file>` 可按插件名覆盖 `manifest.config`。设计规范见 [RFC-0001-pluggable-middleware.md](RFC-0001-pluggable-middleware.md)；SDK、参考插件与独立 conformance 在 [`trustgate-middleware`](https://github.com/jiangyilun666/trustgate-middleware)（v0.1.0）。
+
+- **只收紧**：核心六层 + 可选 guard 之后，插件只能 `deny` 或 `approval_required`；base deny 永远优先且**不调用插件**（receipt.plugins = []）；审批升级与现有签名审批绑定；全新 layer 7 / `PLUGIN_BLOCKED` / `PLUGIN_FAILED`。
+- **两个 hook**：`tools.list` 可按审计/策略把工具加入 `blockedTools`（在 `exposeOnlyListed` 过滤与 guard meta tool 注入之前；失败则整次 `tools/list` 返回 `PLUGIN_FAILED`，不列出任何工具）；`tool.call` 按工具/参数返回 `allow|deny|approval_required`。v1 不提供 result hook，不能改写工具结果。
+- **最小权限**：manifest 声明 `tools:read` / `args:read`；没有 `args:read` 时插件收不到参数；不传 policy 原文与审批密钥；`failMode` 只接受 `closed`，`open` 启动即拒绝。
+- **fail-closed**：manifest 非法、entryDigest 不匹配、spawn 失败、超时（默认 1500ms，50–10000）、崩溃、非 JSON、超 512KiB、非法 decision → `PLUGIN_FAILED` deny；`tools/list` 失败 → JSON-RPC error，无工具泄漏。
+- **证据**：`evidence.plugins` 记录 manifest / config 及摘要、`toolsList` 隔离事件；`receipt.plugins` 按 manifest 顺序记录每个插件的 `{name, decision, code, reason?}`，进入哈希链与签名。Node/浏览器/Python 验证器重新计算 manifest/config 摘要、按记录 verdict **重放组合**（`applyPluginVerdicts`）；**不会重新执行外部插件**（插件真实性 = 部署信任），该边界已写入 RFC/SPEC/输出。`checks.plugins` 未使用为 `null`、通过为 `true`。
+- **信任边界（重要）**：插件是**部署信任**（等同本地 policy 文件/被包裹的 server 命令），不是沙箱；不要装未审查的第三方插件，`args:read` 会暴露完整参数（含敏感值）；config 会进证据，**不要写 secret**。
+- **没有 `--plugin` 时**：决策、证据、签名、回放与 0.4.0 一致（验证器结果仅新增 `checks.plugins: null`）。48 tests：引擎/审批/guard/shared-taint/组合矩阵/元工具 + 6 个 plugin 测试（隔离、审批、超时/崩溃/畸形、能力、篡改重算、Node+Python）。
 
 ## 和 ATS / OMNI 的关系
 
@@ -269,7 +282,7 @@ TrustGate 只产出**它这一层**的决策证据（策略快照 + 调用 + 审
 - **不检测语义攻击**：不检测工具描述里的提示词注入、不判断业务后门、不做内容审核。上架前请配合 `agent-supply` 的静态审计。
 - **真实 server 必须写真实策略**：demo 策略的工具名是合成的；真实 server 的工具名 / 参数 / 数量随版本变化（官方 filesystem：0.2.0 = 9 个、2.5.0 = 18 个）。目录对不上会 fail-closed（这是保护，不是故障）；升级 server 后请同步策略。数组参数（如 `read_multiple_files.paths`）用 `regex` 规则。
 - **仅 stdio，v0.1**：Streamable HTTP / SSE、多租户、持久会话、管理界面、指标导出都在路线图上，尚未实现；没有第三方审计，不是标准、不是认证。
-- **合成 demo 与真实实测分开**：`demo/out/` 的全部工具是模拟的；`demo/real-filesystem/out/` 是官方 filesystem server 的真实运行（`.ssh/id_rsa` 是 decoy、不读真密钥）。测试数字（42 passing、7/7 篡改拒绝、真实实测 3/3 复现）来自本仓库当前运行结果，可复跑。
+- **合成 demo 与真实实测分开**：`demo/out/` 的全部工具是模拟的；`demo/real-filesystem/out/` 是官方 filesystem server 的真实运行（`.ssh/id_rsa` 是 decoy、不读真密钥）。测试数字（48 passing、7/7 篡改拒绝、真实实测 3/3 复现）来自本仓库当前运行结果，可复跑。
 
 完整边界：见 [SPEC.md](SPEC.md) §9 / [THREAT-MODEL.md](THREAT-MODEL.md) / [ARTICLE.md](ARTICLE.md) 第 3 节。
 
@@ -290,6 +303,9 @@ policies/filesystem-official.json 官方 @modelcontextprotocol/server-filesystem
 demo/mcp-server.mjs         合成 MCP server（全部工具为模拟，无真实 I/O）
 demo/run-demo.mjs           一次真实 gateway 会话（合成 server）+ 双验证器 + 生成 web/session.js
 demo/tamper.mjs             篡改报告（Node + Python）
+src/plugin-schema.mjs       插件 binding / verdict 校验（浏览器安全）
+src/plugins.mjs             进程外插件 host（spawn/超时/协议/摘要）
+RFC-0001-pluggable-middleware.md  插件 API v1 RFC
 demo/out/                   合成 demo 的产物：evidence / audit / approvals / pending / verify / tamper-report / transcript
 demo/real-filesystem/       真实客户端验证：标准 MCP 客户端 → 网关 → 官方 filesystem server（run.mjs + README + out/）
 verifiers/verify.py         独立 Python 验证器（标准库 + 参考 Ed25519）

@@ -13,10 +13,12 @@ import { globMatch } from './glob.mjs';
 
 export const RISKS = ['low', 'high', 'irreversible'];
 export const APPROVAL_MODES = ['auto', 'required'];
-export const LAYER = { kill: 1, catalog: 2, redline: 3, sequence: 4, approval: 5, allow: 6 };
+export const LAYER = { kill: 1, catalog: 2, redline: 3, sequence: 4, approval: 5, allow: 6, plugin: 7 };
 export const CODES = {
   allow: 'ALLOW',
   guardBlocked: 'GUARD_BLOCKED',
+  pluginBlocked: 'PLUGIN_BLOCKED',
+  pluginFailed: 'PLUGIN_FAILED',
   eStop: 'E_STOP',
   unknownTool: 'TOOL_NOT_ALLOWED',
   redLine: 'RED_LINE_DENIED',
@@ -310,6 +312,63 @@ export async function applyGuardVerdict({ base, guardDecision, tool, paramsFinge
     return {
       decision: 'approval_required', code: CODES.approvalRequired, layer: LAYER.approval, approvalId,
       reason: 'omni-guard requires an explicit approval bound to the exact arguments', guardEscalated: true,
+    };
+  }
+  return base;
+}
+
+/**
+ * Compose recorded external-plugin verdicts with a TrustGate decision.
+ *
+ * Plugins are additional fail-closed gates AFTER the core six layers and the
+ * optional verified guard. They can only tighten:
+ *   - base deny wins unchanged;
+ *   - any plugin deny -> deny / PLUGIN_BLOCKED (or PLUGIN_FAILED if the plugin
+ *     failed/timed out/protocol-error) at layer 7;
+ *   - any plugin approval_required over a base allow -> APPROVAL_REQUIRED
+ *     unless a valid signed approval for the exact args+policy exists, in which
+ *     case allow with that approval used;
+ *   - otherwise the base decision is unchanged.
+ *
+ * The gateway records each plugin verdict in the receipt; the verifier replays
+ * this composition from the recorded verdicts (it cannot re-execute arbitrary
+ * external plugins). Plugin truth is deployment trust; the signature binds the
+ * recorded verdicts and the plugin manifest/config digests.
+ */
+export async function applyPluginVerdicts({ base, verdicts, tool, paramsFingerprint, digest, policy, approvals, nowUnix }) {
+  if (!base || base.decision === 'deny') return base;
+  if (!Array.isArray(verdicts) || verdicts.length === 0) return base;
+  const denies = verdicts.filter((v) => v && v.decision === 'deny');
+  if (denies.length > 0) {
+    const failed = denies.some((v) => v.code === CODES.pluginFailed);
+    const first = denies.find((v) => (failed ? v.code === CODES.pluginFailed : v.code !== CODES.pluginFailed)) || denies[0];
+    const code = failed ? CODES.pluginFailed : CODES.pluginBlocked;
+    return {
+      decision: 'deny', code, layer: LAYER.plugin,
+      reason: `plugin ${first.name} blocked this call${first.reason ? `: ${first.reason}` : ''}`,
+      pluginBlocked: first.name, pluginFailed: failed,
+    };
+  }
+  const escalations = verdicts.filter((v) => v && v.decision === 'approval_required');
+  if (escalations.length > 0 && base.decision === 'allow') {
+    const approvalId = await computeApprovalId(tool, paramsFingerprint, digest);
+    const matches = (approvals || []).filter((a) => isPlainObject(a) && a.approvalId === approvalId && approvalEligible(a, nowUnix));
+    const rec = matches.length ? matches[matches.length - 1] : null;
+    if (rec) {
+      const chk = await verifyApproval(policy, rec, { tool, paramsFingerprint, digest, nowUnix });
+      if (chk.ok) {
+        return {
+          decision: 'allow', code: CODES.allow, layer: LAYER.allow,
+          reason: `approved by a trusted approver and required by plugin ${escalations[0].name}`,
+          approval: { approvalId, approver: rec.approver, issuedAt: rec.issuedAt, expiresAt: rec.expiresAt },
+          pluginEscalated: true,
+        };
+      }
+    }
+    return {
+      decision: 'approval_required', code: CODES.approvalRequired, layer: LAYER.approval, approvalId,
+      reason: `plugin ${escalations[0].name} requires an explicit approval bound to the exact arguments`,
+      pluginEscalated: true, pluginEscalation: escalations.map((v) => v.name),
     };
   }
   return base;

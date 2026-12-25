@@ -22,7 +22,7 @@ function pyVerify(file) {
 test('demo evidence: Node verifier confirms intact, signed and fully reproducible', async () => {
   const res = await verifyEvidence(evidence, { publicKey: pub.publicKey, requireSignature: true });
   assert.equal(res.ok, true, JSON.stringify(res.errors));
-  assert.deepEqual(res.checks, { format: true, policyDigest: true, signature: true, chain: true, fingerprints: true, approvals: true, replay: true, counts: true, guard: true });
+  assert.deepEqual(res.checks, { format: true, policyDigest: true, signature: true, chain: true, fingerprints: true, approvals: true, replay: true, counts: true, guard: true, plugins: null });
   assert.equal(res.replay.length, 11);
   assert.ok(res.replay.every((r) => r.match));
   assert.equal(res.summary.signed, true);

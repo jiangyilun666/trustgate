@@ -21,7 +21,7 @@ for (const f of ['web/index.html', 'web/style.css', 'web/session.js', 'web/404.h
   cpSync(f, `${SITE}/${f.split('/').pop()}`);
 }
 write(`${SITE}/app.js`, toJs(readFileSync('web/app.js', 'utf8')));
-for (const m of ['canonical.mjs', 'crypto.mjs', 'glob.mjs', 'engine.mjs', 'verify.mjs', 'guard-attestation.mjs', 'tamper.mjs']) {
+for (const m of ['canonical.mjs', 'crypto.mjs', 'glob.mjs', 'engine.mjs', 'verify.mjs', 'guard-attestation.mjs', 'plugin-schema.mjs', 'tamper.mjs']) {
   write(`${SITE}/lib/${m.replace(/\.mjs$/, '.js')}`, toJs(readFileSync(`src/${m}`, 'utf8')));
 }
 // The browser verifier re-evaluates the vendored omni-guard kernel too (it is
