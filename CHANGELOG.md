@@ -1,3 +1,11 @@
+## 0.5.0 — 2026-12-25 (preview)
+
+- **Pluggable security middleware (plugin API v1, RFC-0001)**: `--plugin <manifest.json>` (repeatable, max 8) and `--plugin-config <file>`; out-of-process JSON-lines plugins with manifest + entryDigest validation, capabilities (`tools:read`, `args:read`), timeouts, fail-closed behavior, `tools.list` quarantine and `tool.call` deny/approve.
+- **Layer 7 composition**: plugins can only tighten; base deny wins and skips plugins (`receipt.plugins=[]`); `PLUGIN_BLOCKED`/`PLUGIN_FAILED` layer 7, `pluginEscalated` over base allow with signed-approval binding.
+- **Evidence/verification**: `evidence.plugins` (manifest/config digests, toolsList) + `receipt.plugins`; Node/browser + Python verifiers validate binding and replay recorded verdict composition; do not re-execute external plugins (documented). `checks.plugins` null/true/false.
+- Tests: 42 → **48** (`test/plugin.test.mjs`: manifest/digest validation, quarantine, deny, approval flow, fail-closed timeout/crash/malformed, capabilities, tamper recompute, Node+Python). `trustgate-middleware` v0.1.0 SDK/reference plugins/conformance published separately.
+- Docs: `RFC-0001-pluggable-middleware.md`, README, SPEC §11, THREAT-MODEL. Preview, unaudited.
+
 ## 0.4.0 — 2026-12-22
 
 - **Shared tag-taint model** with omni-guard 0.5.0: `--guard` now copies policy tags into guard `ActionDef.tags` and derives guard sequence rules from `policy.sequence` (`after` → labels, `denyTags` → `appliesTo.tags`); gateway and Node/browser/Python verifiers pass TrustGate's current session taints via `TaintTracker.setSessionLabels`. Guard re-evaluates L4 tag taint with the same sequence engine; base L4 remains authoritative and guard can only tighten. Guard value-taint tracker remains empty (not fed); custom tag rules/session labels are test-covered, not in omni-guard's symbolic model.

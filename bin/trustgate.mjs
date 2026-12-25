@@ -19,7 +19,7 @@ import { readPending, appendJsonl } from '../src/store.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 const DEFAULTS = {
   audit: 'trustgate-audit.jsonl',
   evidence: 'trustgate-evidence.json',
@@ -43,7 +43,12 @@ function parse(argv, booleans) {
         opts[key] = val === undefined ? true : val !== 'false';
       } else {
         if (val === undefined) val = argv[++i];
-        opts[key] = val;
+        if (key === 'plugin') {
+          if (!Array.isArray(opts.plugin)) opts.plugin = [];
+          opts.plugin.push(val);
+        } else {
+          opts[key] = val;
+        }
       }
     } else {
       rest.push(a);
@@ -57,6 +62,7 @@ function usage() {
 
 USAGE
   trustgate wrap    --policy <file> [--guard | --guard-config <guard-config.json>]
+                    [--plugin <manifest.json>]... [--plugin-config <overrides.json>]
                     [--key <issuer.key.json>] [--issuer <name>]
                     [--audit f] [--evidence f] [--approvals f] [--pending f]
                     [--kill-file f] [--quiet] -- <server command...>
@@ -101,20 +107,27 @@ async function cmdWrap(argv) {
   } else if (opts.guard) {
     guardSource = 'policy';
   }
-  await runGateway({
-    policyText,
-    auditFile: resolve(opts.audit || DEFAULTS.audit),
-    evidenceFile: resolve(opts.evidence || DEFAULTS.evidence),
-    approvalsFile: resolve(opts.approvals || DEFAULTS.approvals),
-    pendingFile: resolve(opts.pending || DEFAULTS.pending),
-    killFile: opts['kill-file'] ? resolve(opts['kill-file']) : null,
-    keyFile: opts.key ? resolve(opts.key) : null,
-    issuer: opts.issuer || 'trustgate',
-    quiet: !!opts.quiet,
-    guardConfig,
-    guardSource,
-    serverCmd: after,
-  });
+  try {
+    await runGateway({
+      policyText,
+      auditFile: resolve(opts.audit || DEFAULTS.audit),
+      evidenceFile: resolve(opts.evidence || DEFAULTS.evidence),
+      approvalsFile: resolve(opts.approvals || DEFAULTS.approvals),
+      pendingFile: resolve(opts.pending || DEFAULTS.pending),
+      killFile: opts['kill-file'] ? resolve(opts['kill-file']) : null,
+      keyFile: opts.key ? resolve(opts.key) : null,
+      issuer: opts.issuer || 'trustgate',
+      quiet: !!opts.quiet,
+      guardConfig,
+      guardSource,
+      pluginPaths: Array.isArray(opts.plugin) ? opts.plugin.map((f) => resolve(f)) : [],
+      pluginConfigFile: opts['plugin-config'] ? resolve(opts['plugin-config']) : null,
+      serverCmd: after,
+    });
+  } catch (e) {
+    process.stderr.write(`trustgate wrap: ${e.message}\n`);
+    return 2;
+  }
   return new Promise(() => { /* runGateway owns the process lifetime */ });
 }
 

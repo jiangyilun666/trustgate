@@ -34,7 +34,7 @@ import ed25519_ref  # noqa: E402
 
 EVIDENCE_FORMAT = "trustgate.evidence/v1"
 GENESIS = "0" * 64
-LAYER = {"kill": 1, "catalog": 2, "redline": 3, "sequence": 4, "approval": 5, "allow": 6}
+LAYER = {"kill": 1, "catalog": 2, "redline": 3, "sequence": 4, "approval": 5, "allow": 6, "plugin": 7}
 CODES = {
     "allow": "ALLOW", "eStop": "E_STOP", "unknownTool": "TOOL_NOT_ALLOWED", "redLine": "RED_LINE_DENIED",
     "sequence": "SEC_SEQUENCE_BLOCKED", "approvalRequired": "APPROVAL_REQUIRED", "approvalInvalid": "APPROVAL_INVALID",
@@ -335,9 +335,158 @@ def next_taints(taints: list[str], policy: dict, tool: str, decision: dict) -> l
 # --------------------------------------------------------------------------- verifier
 
 
+
+# --------------------------------------------------------------------------- external plugins (API v1)
+PLUGIN_FORMAT = "trustgate.plugins/v1"
+PLUGIN_API_VERSION = 1
+PLUGIN_CAPABILITIES = ("tools:read", "args:read")
+PLUGIN_DECISIONS = ("allow", "deny", "approval_required")
+PLUGIN_MAX = 8
+
+
+def _plugin_manifest_error(manifest) -> str | None:
+    if not isinstance(manifest, dict):
+        return "manifest must be a JSON object"
+    if manifest.get("apiVersion") != PLUGIN_API_VERSION:
+        return f"manifest.apiVersion must be {PLUGIN_API_VERSION}"
+    name = manifest.get("name")
+    if not isinstance(name, str) or not re.match(r"^[a-z0-9][a-z0-9._-]{1,63}\Z", name):
+        return "manifest.name must match ^[a-z0-9][a-z0-9._-]{1,63}$"
+    version = manifest.get("version")
+    if not isinstance(version, str) or not version.strip() or len(version) > 64:
+        return "manifest.version must be a non-empty string (<= 64 chars)"
+    desc = manifest.get("description")
+    if desc is not None and (not isinstance(desc, str) or len(desc) > 500):
+        return "manifest.description must be a string (<= 500 chars) when present"
+    entry = manifest.get("entry")
+    if not isinstance(entry, str) or not entry.strip():
+        return "manifest.entry must be a non-empty relative path"
+    entry = entry.replace("\\", "/")
+    if entry.startswith("/") or re.match(r"^[a-zA-Z]:", entry) or any(seg in ("..", "") for seg in entry.split("/")):
+        return "manifest.entry must be a relative path without \"..\" segments"
+    digest = manifest.get("entryDigest")
+    if not isinstance(digest, str) or not re.match(r"^[0-9a-f]{64}\Z", digest):
+        return "manifest.entryDigest must be a 64-char lowercase sha256 hex digest"
+    cmd = manifest.get("command")
+    if not isinstance(cmd, list) or not cmd or any(not isinstance(x, str) or not x for x in cmd):
+        return "manifest.command must be a non-empty array of non-empty strings"
+    if len(cmd) > 32 or any(len(x) > 1024 for x in cmd):
+        return "manifest.command is too long (max 32 parts / 1024 chars each)"
+    caps = manifest.get("capabilities")
+    if not isinstance(caps, list) or any(c not in PLUGIN_CAPABILITIES for c in caps) or len(set(caps)) != len(caps):
+        return "manifest.capabilities must be a unique array drawn from tools:read, args:read"
+    timeout = manifest.get("timeoutMs")
+    if timeout is not None and (not isinstance(timeout, int) or isinstance(timeout, bool) or timeout < 50 or timeout > 10000):
+        return "manifest.timeoutMs must be an integer in [50, 10000]"
+    if manifest.get("failMode") not in (None, "closed"):
+        return 'manifest.failMode may only be "closed" in plugin API v1 (fail-open is not supported)'
+    if manifest.get("config") is not None and not isinstance(manifest.get("config"), dict):
+        return "manifest.config must be a JSON object when present"
+    return None
+
+
+def validate_plugin_binding(binding):
+    """Structural + digest validation of evidence.plugins. Returns (errors, plugins)."""
+    errors: list[tuple[str, str]] = []
+    plugins: list[dict] = []
+    if not isinstance(binding, dict) or binding.get("format") != PLUGIN_FORMAT:
+        return [("E_PLUGINS_FORMAT", f"plugins binding must use format {PLUGIN_FORMAT}")], []
+    entries = binding.get("plugins")
+    if not isinstance(entries, list) or not (1 <= len(entries) <= PLUGIN_MAX):
+        return [("E_PLUGINS_FORMAT", f"plugins.plugins must be an array of 1..{PLUGIN_MAX} entries")], []
+    names: set[str] = set()
+    for i, p in enumerate(entries):
+        if not isinstance(p, dict):
+            errors.append(("E_PLUGIN_ENTRY", f"plugins[{i}] must be an object")); continue
+        m = p.get("manifest")
+        err = _plugin_manifest_error(m)
+        if err:
+            errors.append(("E_PLUGIN_MANIFEST", f"plugins[{i}].manifest: {err}")); continue
+        for key in ("manifestDigest", "configDigest"):
+            if not isinstance(p.get(key), str) or not re.match(r"^[0-9a-f]{64}\Z", p.get(key)):
+                errors.append(("E_PLUGIN_DIGEST", f"plugins[{i}].{key} is malformed")); break
+        else:
+            if p.get("entryDigest") != m.get("entryDigest"):
+                errors.append(("E_PLUGIN_DIGEST", f"plugins[{i}].entryDigest must equal manifest.entryDigest"))
+            if not isinstance(p.get("config"), dict):
+                errors.append(("E_PLUGIN_CONFIG", f"plugins[{i}].config must be a JSON object")); continue
+            try:
+                md = sha256_hex(canonical(m)); cd = sha256_hex(canonical(p["config"]))
+            except Exception as exc:
+                errors.append(("E_PLUGIN_DIGEST", f"plugins[{i}] is not canonicalizable: {exc}")); continue
+            if md != p.get("manifestDigest"):
+                errors.append(("E_PLUGIN_DIGEST", f"plugins[{i}].manifestDigest does not match sha256(canonical(manifest))"))
+            if cd != p.get("configDigest"):
+                errors.append(("E_PLUGIN_DIGEST", f"plugins[{i}].configDigest does not match sha256(canonical(config))"))
+            if m["name"] in names:
+                errors.append(("E_PLUGIN_DUPLICATE", f"duplicate plugin name: {m['name']}"))
+            names.add(m["name"])
+            plugins.append({"name": m["name"], "manifest": m, "config": p["config"]})
+    return errors, plugins
+
+
+def validate_plugin_verdicts(verdicts, names, *, base_deny: bool = False):
+    errors: list[tuple[str, str]] = []
+    if not isinstance(verdicts, list):
+        return [("E_PLUGIN_VERDICTS", "receipt.plugins must be an array")]
+    if base_deny:
+        if len(verdicts) != 0:
+            errors.append(("E_PLUGIN_VERDICTS", "plugin verdicts must be empty when the base decision is deny (plugins are not invoked)"))
+        return errors
+    if len(verdicts) != len(names):
+        errors.append(("E_PLUGIN_VERDICTS", f"receipt.plugins must record one verdict per plugin ({len(names)}), got {len(verdicts)}"))
+    for i in range(min(len(verdicts), len(names))):
+        v = verdicts[i]
+        if not isinstance(v, dict):
+            errors.append(("E_PLUGIN_VERDICTS", f"receipt.plugins[{i}] must be an object")); continue
+        if v.get("name") != names[i]:
+            errors.append(("E_PLUGIN_VERDICTS", f"receipt.plugins[{i}].name must be {names[i]} (manifest order)"))
+        if v.get("decision") not in PLUGIN_DECISIONS:
+            errors.append(("E_PLUGIN_VERDICTS", f"receipt.plugins[{i}].decision is invalid"))
+    return errors
+
+
+def apply_plugin_verdicts(base: dict, verdicts, policy: dict, *, tool: str, params_fingerprint: str,
+                          digest: str, approvals: list, now_unix: float) -> dict:
+    """Compose RECORDED plugin verdicts (external plugins are not re-executed)."""
+    if not isinstance(base, dict) or base.get("decision") == "deny":
+        return base
+    if not isinstance(verdicts, list) or not verdicts:
+        return base
+    denies = [v for v in verdicts if isinstance(v, dict) and v.get("decision") == "deny"]
+    if denies:
+        failed = any(v.get("code") == "PLUGIN_FAILED" for v in denies)
+        first = next((v for v in denies if (v.get("code") == "PLUGIN_FAILED") == failed), denies[0])
+        code = "PLUGIN_FAILED" if failed else "PLUGIN_BLOCKED"
+        reason = f"plugin {first.get('name')} blocked this call"
+        if isinstance(first.get("reason"), str):
+            reason += f": {first.get('reason')}"
+        return {"decision": "deny", "code": code, "layer": 7, "reason": reason,
+                "pluginBlocked": first.get("name"), "pluginFailed": failed}
+    escalations = [v for v in verdicts if isinstance(v, dict) and v.get("decision") == "approval_required"]
+    if escalations and base.get("decision") == "allow":
+        approval_id = compute_approval_id(tool, params_fingerprint, digest)
+        matches = [a for a in (approvals or []) if isinstance(a, dict) and a.get("approvalId") == approval_id
+                   and approval_eligible(a, now_unix)]
+        rec = matches[-1] if matches else None
+        if rec is not None:
+            chk = verify_approval(policy, rec, tool, params_fingerprint, digest, now_unix)
+            if chk.get("ok"):
+                return {"decision": "allow", "code": "ALLOW", "layer": 6,
+                        "reason": f"approved by a trusted approver and required by plugin {escalations[0].get('name')}",
+                        "approval": {"approvalId": approval_id, "approver": rec.get("approver"),
+                                     "issuedAt": rec.get("issuedAt"), "expiresAt": rec.get("expiresAt")},
+                        "pluginEscalated": True}
+        return {"decision": "approval_required", "code": "APPROVAL_REQUIRED", "layer": 5,
+                "approvalId": approval_id,
+                "reason": f"plugin {escalations[0].get('name')} requires an explicit approval bound to the exact arguments",
+                "pluginEscalated": True}
+    return base
+
+
 def verify_evidence(bundle, public_key: str | None = None, require_signature: bool = True) -> dict:
     errors: list[dict] = []
-    checks = {"format": False, "policyDigest": False, "signature": None, "chain": False, "fingerprints": False, "approvals": False, "replay": False, "counts": False, "guard": None}
+    checks = {"format": False, "policyDigest": False, "signature": None, "chain": False, "fingerprints": False, "approvals": False, "replay": False, "counts": False, "guard": None, "plugins": None}
     replay: list[dict] = []
 
     def add(code: str, message: str, seq: int | None = None):
@@ -407,6 +556,31 @@ def verify_evidence(bundle, public_key: str | None = None, require_signature: bo
             if not drift and config_digest == guard_block.get("configDigest") and att.get("contentDigest") == GUARD_ATTESTATION_PIN["contentDigest"] \
                     and att.get("bounded") is True and att.get("overallOk") is True:
                 checks["guard"] = True
+
+    plugin_binding = None
+    plugins_block = bundle.get("plugins")
+    if plugins_block is not None:
+        checks["plugins"] = False
+        pv_errors, pv_plugins = validate_plugin_binding(plugins_block)
+        for code, msg in pv_errors:
+            add(code, msg)
+        tools_list_ok = True
+        tl = plugins_block.get("toolsList") if isinstance(plugins_block, dict) else None
+        if tl is not None:
+            if not isinstance(tl, list):
+                tools_list_ok = False
+                add("E_PLUGIN_TOOLSLIST", "plugins.toolsList must be an array")
+            else:
+                for ti, entry in enumerate(tl):
+                    if not isinstance(entry, dict) or not isinstance(entry.get("seq"), int) or isinstance(entry.get("seq"), bool) or not isinstance(entry.get("ok"), bool):
+                        tools_list_ok = False
+                        add("E_PLUGIN_TOOLSLIST", f"plugins.toolsList[{ti}] is malformed")
+                    elif entry.get("ok") and (not isinstance(entry.get("blocked"), list) or any(not isinstance(x, str) for x in entry.get("blocked"))):
+                        tools_list_ok = False
+                        add("E_PLUGIN_TOOLSLIST", f"plugins.toolsList[{ti}].blocked must be an array of strings")
+        if not pv_errors and tools_list_ok:
+            plugin_binding = pv_plugins
+            checks["plugins"] = True
 
     sig = bundle.get("signature")
     if isinstance(sig, dict):
@@ -542,6 +716,24 @@ def verify_evidence(bundle, public_key: str | None = None, require_signature: bo
             elif recorded_guard is not None:
                 replay_ok = False
                 add("E_GUARD_REPLAY", f"call {i + 1}: receipt carries a guard verdict but the bundle has no guard binding", i + 1)
+            if plugin_binding is not None:
+                names = [p["name"] for p in plugin_binding]
+                rv = r.get("plugins")
+                base_deny = d.get("decision") == "deny"
+                verrs = validate_plugin_verdicts(rv, names, base_deny=base_deny)
+                if verrs:
+                    replay_ok = False
+                    checks["plugins"] = False
+                    for code, msg in verrs:
+                        add("E_PLUGIN_REPLAY", f"call {i + 1}: {msg}", i + 1)
+                else:
+                    d = apply_plugin_verdicts(d, rv, policy, tool=str(c.get("tool", "")),
+                                              params_fingerprint=str(c.get("paramsFingerprint", "")), digest=digest,
+                                              approvals=approvals_used, now_unix=now_unix)
+            elif r.get("plugins") is not None:
+                replay_ok = False
+                checks["plugins"] = False
+                add("E_PLUGIN_BINDING", f"call {i + 1}: receipt carries plugin verdicts but the bundle has no plugins binding", i + 1)
             rec_approval = (d.get("approval") or {}).get("approvalId") if isinstance(d.get("approval"), dict) else None
             rec_request = d.get("approvalId") or rec_approval
             match = (d.get("decision") == r.get("decision") and d.get("code") == r.get("code") and d.get("layer") == r.get("layer")

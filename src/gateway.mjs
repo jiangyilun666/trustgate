@@ -12,8 +12,9 @@ import { sha256Hex, ed25519Sign } from './crypto.mjs';
 import { keyIdFor } from './crypto.mjs';
 import {
   evaluate, policyDigest, computeFingerprint, nextTaints, validatePolicy, CODES,
-  applyGuardVerdict, summarizeGuardDecision,
+  applyGuardVerdict, summarizeGuardDecision, applyPluginVerdicts,
 } from './engine.mjs';
+import { loadPluginManifests, pluginBindingOf, PluginManager } from './plugins.mjs';
 import { createGuard } from '../vendor/omni-guard/guard.js';
 import { deriveGuardConfig } from './guard-policy.mjs';
 import { OMNI_GUARD_VERSION } from '../vendor/omni-guard/version.js';
@@ -49,6 +50,9 @@ const GUARD_ATTESTATION = (() => {
     };
   } catch { return null; }
 })();
+
+function isPlainObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+function clampReason(v) { return typeof v === 'string' ? v.slice(0, 500) : undefined; }
 
 function randomHex(bytes) {
   const u8 = new Uint8Array(bytes);
@@ -115,6 +119,13 @@ export async function runGateway(opts) {
     };
   }
 
+  // External security plugins (API v1): loaded/validated before the session
+  // starts; any manifest/entry-digest error aborts startup (fail-closed).
+  const pluginPaths = Array.isArray(opts.pluginPaths) ? opts.pluginPaths : [];
+  const pluginLoaded = loadPluginManifests(pluginPaths, opts.pluginConfigFile || null);
+  const pluginManager = pluginLoaded.length ? new PluginManager(pluginLoaded) : null;
+  const pluginBinding = pluginManager ? pluginBindingOf(pluginLoaded) : null;
+
   const sessionId = randomHex(16);
   const startedAt = new Date().toISOString();
   const evidence = {
@@ -132,6 +143,7 @@ export async function runGateway(opts) {
     signature: null,
   };
   if (guardMeta) evidence.guard = guardMeta;
+  if (pluginBinding) evidence.plugins = pluginBinding;
 
   function countDecisions() {
     const counts = { calls: evidence.receipts.length, allow: 0, deny: 0, approvalRequired: 0 };
@@ -195,6 +207,9 @@ export async function runGateway(opts) {
       policyDigest: digest,
     };
     if (guardSummary) data.guard = guardSummary;
+    if (decision.pluginBlocked) data.pluginBlocked = decision.pluginBlocked;
+    if (decision.pluginEscalated) data.pluginEscalated = true;
+    if (decision.pluginFailed !== undefined) data.pluginFailed = decision.pluginFailed;
     if (decision.approvalId) {
       data.approvalId = decision.approvalId;
       data.requestId = decision.approvalId;
@@ -265,6 +280,42 @@ export async function runGateway(opts) {
       return;
     }
 
+    // External plugin hooks: only after the core+guard decision, and only when
+    // the base decision is not already deny (base deny always wins and plugins
+    // are not given its arguments). Any plugin failure becomes a deny verdict.
+    let pluginVerdicts = [];
+    if (pluginManager) {
+      if (decision.decision !== 'deny') {
+        for (const loadedPlugin of pluginLoaded) {
+          const pname = loadedPlugin.manifest.name;
+          const params = {
+            apiVersion: 1, hook: 'tool.call', policy: { name: policy.name, digest }, session: { id: sessionId },
+            config: loadedPlugin.config, tool: { name: tool },
+          };
+          if (pluginManager.hasCapability(pname, 'args:read')) params.arguments = callArgs;
+          try {
+            const result = await pluginManager.call(pname, params);
+            if (!isPlainObject(result)) throw new Error('result must be a JSON object');
+            const decisionValue = result.decision === undefined ? 'allow' : result.decision;
+            if (decisionValue === 'allow') {
+              pluginVerdicts.push({ name: pname, decision: 'allow', code: null });
+            } else if (decisionValue === 'deny') {
+              pluginVerdicts.push({ name: pname, decision: 'deny', code: CODES.pluginBlocked, ...(clampReason(result.reason) ? { reason: clampReason(result.reason) } : {}) });
+            } else if (decisionValue === 'approval_required') {
+              pluginVerdicts.push({ name: pname, decision: 'approval_required', code: CODES.approvalRequired, ...(clampReason(result.reason) ? { reason: clampReason(result.reason) } : {}) });
+            } else {
+              throw new Error(`invalid decision: ${String(decisionValue)}`);
+            }
+          } catch (e) {
+            pluginVerdicts.push({ name: pname, decision: 'deny', code: CODES.pluginFailed, reason: clampReason(`plugin error: ${e.message}`) });
+          }
+        }
+        decision = await applyPluginVerdicts({
+          base: decision, verdicts: pluginVerdicts, tool, paramsFingerprint: fingerprint, digest, policy, approvals, nowUnix,
+        });
+      }
+    }
+
     seq += 1;
     const receipt = {
       seq, ts, tool, paramsFingerprint: fingerprint,
@@ -274,6 +325,7 @@ export async function runGateway(opts) {
       approver: decision.approval ? decision.approval.approver : null,
       policyDigest: digest,
       ...(guard ? { guard: guardSummary } : {}),
+      ...(pluginManager ? { plugins: pluginVerdicts } : {}),
       prevHash: chainHead,
     };
     receipt.hash = await sha256Hex(canonical(receipt));
@@ -359,6 +411,60 @@ export async function runGateway(opts) {
   });
   process.stdin.on('end', () => { if (stdinBuf.trim()) { enqueueLine(stdinBuf); stdinBuf = ''; } clientQueue.then(() => { try { child.stdin.end(); } catch { /* ignore */ } }); });
 
+  async function handlePluginToolsList(msg) {
+    const toolsList = msg.result && Array.isArray(msg.result.tools) ? msg.result.tools : null;
+    if (!toolsList) { try { process.stdout.write(JSON.stringify(msg) + '\n'); } catch { /* ignore */ } return; }
+    const upstreamCount = toolsList.length;
+    const seq = ++pluginManager.toolsListSeq;
+    const blocked = new Map();
+    const verdicts = [];
+    let failure = null;
+    for (const loadedPlugin of pluginLoaded) {
+      const pname = loadedPlugin.manifest.name;
+      const params = {
+        apiVersion: 1, hook: 'tools.list', policy: { name: policy.name, digest }, session: { id: sessionId },
+        config: loadedPlugin.config, tools: pluginManager.hasCapability(pname, 'tools:read') ? toolsList : [],
+      };
+      try {
+        const result = await pluginManager.call(pname, params);
+        if (!isPlainObject(result)) throw new Error('result must be a JSON object');
+        let blockedTools = result.blockedTools === undefined ? [] : result.blockedTools;
+        if (!Array.isArray(blockedTools) || blockedTools.some((x) => typeof x !== 'string' || !x)) {
+          throw new Error('blockedTools must be an array of tool-name strings');
+        }
+        blockedTools = [...new Set(blockedTools)];
+        for (const t of blockedTools) if (!blocked.has(t)) blocked.set(t, pname);
+        verdicts.push({
+          name: pname, decision: blockedTools.length ? 'block' : 'allow', blockedTools,
+          ...(clampReason(result.reason) ? { reason: clampReason(result.reason) } : {}),
+        });
+      } catch (e) {
+        failure = { plugin: pname, message: e.message };
+        verdicts.push({ name: pname, decision: 'failed', code: CODES.pluginFailed, reason: clampReason(`plugin error: ${e.message}`) });
+        break;
+      }
+    }
+    if (failure) {
+      evidence.plugins.toolsList.push({ seq, upstreamTools: upstreamCount, ok: false, plugin: failure.plugin, error: clampReason(failure.message) });
+      await persist();
+      sendToClient({ jsonrpc: '2.0', id: msg.id === undefined ? null : msg.id, error: { code: ERROR_JSONRPC_CODE, message: 'TRUSTGATE_ERROR', data: { gateway: 'trustgate', code: CODES.pluginFailed, plugin: failure.plugin, reason: `plugin tools/list failed: ${failure.message}` } } });
+      return;
+    }
+    evidence.plugins.toolsList.push({ seq, upstreamTools: upstreamCount, ok: true, blocked: [...blocked.keys()], verdicts });
+    if (exposeOnlyListed) {
+      msg.result.tools = toolsList.filter((t) => t && typeof t.name === 'string' && Object.prototype.hasOwnProperty.call(policy.tools, t.name));
+    } else {
+      msg.result.tools = toolsList;
+    }
+    if (blocked.size > 0) msg.result.tools = msg.result.tools.filter((t) => !(t && typeof t.name === 'string' && blocked.has(t.name)));
+    if (guard) {
+      msg.result.tools = msg.result.tools.filter((t) => t && t.name !== GUARD_META_TOOL.name);
+      msg.result.tools.push(GUARD_META_TOOL);
+    }
+    await persist();
+    try { process.stdout.write(JSON.stringify(msg) + '\n'); } catch { /* ignore */ }
+  }
+
   let childBuf = '';
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', (chunk) => {
@@ -372,14 +478,20 @@ export async function runGateway(opts) {
       try { msg = JSON.parse(line); } catch { try { process.stdout.write(line + '\n'); } catch { /* ignore */ } continue; }
       if (msg && msg.id !== undefined && pendingListIds.has(msg.id)) {
         pendingListIds.delete(msg.id);
-        if (exposeOnlyListed && msg.result && Array.isArray(msg.result.tools)) {
-          msg.result.tools = msg.result.tools.filter((t) => t && typeof t.name === 'string' && Object.prototype.hasOwnProperty.call(policy.tools, t.name));
+        if (pluginManager) {
+          handlePluginToolsList(msg).catch((e) => {
+            sendToClient({ jsonrpc: '2.0', id: msg.id === undefined ? null : msg.id, error: { code: ERROR_JSONRPC_CODE, message: 'TRUSTGATE_ERROR', data: { gateway: 'trustgate', code: CODES.pluginFailed, reason: `plugin tools/list failed: ${e.message}` } } });
+          });
+        } else {
+          if (exposeOnlyListed && msg.result && Array.isArray(msg.result.tools)) {
+            msg.result.tools = msg.result.tools.filter((t) => t && typeof t.name === 'string' && Object.prototype.hasOwnProperty.call(policy.tools, t.name));
+          }
+          if (guard && msg.result && Array.isArray(msg.result.tools)) {
+            msg.result.tools = msg.result.tools.filter((t) => t && t.name !== GUARD_META_TOOL.name);
+            msg.result.tools.push(GUARD_META_TOOL);
+          }
+          try { process.stdout.write(JSON.stringify(msg) + '\n'); } catch { /* ignore */ }
         }
-        if (guard && msg.result && Array.isArray(msg.result.tools)) {
-          msg.result.tools = msg.result.tools.filter((t) => t && t.name !== GUARD_META_TOOL.name);
-          msg.result.tools.push(GUARD_META_TOOL);
-        }
-        try { process.stdout.write(JSON.stringify(msg) + '\n'); } catch { /* ignore */ }
       } else {
         try { process.stdout.write(line + '\n'); } catch { /* ignore */ }
       }
@@ -390,6 +502,7 @@ export async function runGateway(opts) {
     if (finalWritten) return;
     finalWritten = true;
     await clientQueue;
+    if (pluginManager) pluginManager.close();
     await writeChain;
     await persist();
   }

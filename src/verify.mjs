@@ -2,7 +2,8 @@
 // No Node-specific APIs: only WebCrypto (globalThis.crypto) and pure JS.
 import { canonical } from './canonical.mjs';
 import { sha256Hex, ed25519Verify } from './crypto.mjs';
-import { evaluate, policyDigest, verifyApproval, nextTaints, applyGuardVerdict, summarizeGuardDecision } from './engine.mjs';
+import { evaluate, policyDigest, verifyApproval, nextTaints, applyGuardVerdict, summarizeGuardDecision, applyPluginVerdicts } from './engine.mjs';
+import { validatePluginBinding, validatePluginVerdicts } from './plugin-schema.mjs';
 import { createGuard } from '../vendor/omni-guard/guard.js';
 import { GUARD_ATTESTATION_PIN } from './guard-attestation.mjs';
 import { deriveGuardConfig } from './guard-policy.mjs';
@@ -23,7 +24,7 @@ export async function verifyEvidence(bundle, options = {}) {
   const requireSignature = options.requireSignature !== false;
   const errors = [];
   const add = (code, message, extra = {}) => errors.push({ code, message, ...extra });
-  const checks = { format: false, policyDigest: false, signature: null, chain: false, fingerprints: false, approvals: false, replay: false, counts: false, guard: null };
+  const checks = { format: false, policyDigest: false, signature: null, chain: false, fingerprints: false, approvals: false, replay: false, counts: false, guard: null, plugins: null };
   const replay = [];
   if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle)) {
     add('E_FORMAT', 'evidence must be a JSON object');
@@ -86,6 +87,39 @@ export async function verifyEvidence(bundle, options = {}) {
   }
 
   // ---- signature
+  // ---- optional external plugin binding (API v1). Validation is structural +
+  // digest re-computation; external plugin processes are NOT re-executed by the
+  // verifier. Recorded verdicts are composed in replay (see below).
+  let pluginBinding = null;
+  const pluginsBlock = bundle.plugins;
+  if (pluginsBlock !== undefined && pluginsBlock !== null) {
+    checks.plugins = false;
+    const pv = await validatePluginBinding(pluginsBlock);
+    for (const e of pv.errors) add(e.code, e.message);
+    let toolsListOk = true;
+    if (pluginsBlock && pluginsBlock.toolsList !== undefined) {
+      if (!Array.isArray(pluginsBlock.toolsList)) {
+        toolsListOk = false;
+        add('E_PLUGIN_TOOLSLIST', 'plugins.toolsList must be an array');
+      } else {
+        for (let ti = 0; ti < pluginsBlock.toolsList.length; ti++) {
+          const entry = pluginsBlock.toolsList[ti];
+          if (!entry || typeof entry !== 'object' || Array.isArray(entry) || !Number.isInteger(entry.seq) || typeof entry.ok !== 'boolean') {
+            toolsListOk = false;
+            add('E_PLUGIN_TOOLSLIST', `plugins.toolsList[${ti}] is malformed`);
+          } else if (entry.ok && (!Array.isArray(entry.blocked) || entry.blocked.some((x) => typeof x !== 'string'))) {
+            toolsListOk = false;
+            add('E_PLUGIN_TOOLSLIST', `plugins.toolsList[${ti}].blocked must be an array of strings`);
+          }
+        }
+      }
+    }
+    if (pv.ok && toolsListOk) {
+      pluginBinding = pv.plugins;
+      checks.plugins = true;
+    }
+  }
+
   const sig = bundle.signature;
   if (sig && typeof sig === 'object') {
     if (sig.alg !== 'Ed25519' || typeof sig.value !== 'string' || typeof sig.publicKey !== 'string' || !sig.value || !sig.publicKey) {
@@ -247,6 +281,26 @@ export async function verifyEvidence(bundle, options = {}) {
         replayOk = false;
         add('E_REPLAY_ERROR', `call ${i + 1}: replay failed: ${e.message}`, { seq: i + 1 });
         break;
+      }
+      if (pluginBinding) {
+        const names = pluginBinding.map((p) => p.name);
+        const rv = r.plugins;
+        const baseDeny = d.decision === 'deny';
+        const verrs = validatePluginVerdicts(rv, names, { baseDeny });
+        if (verrs.length) {
+          replayOk = false;
+          checks.plugins = false;
+          for (const e of verrs) add('E_PLUGIN_REPLAY', `call ${i + 1}: ${e.message}`, { seq: i + 1 });
+        } else {
+          d = await applyPluginVerdicts({
+            base: d, verdicts: rv, tool: c.tool, paramsFingerprint: c.paramsFingerprint,
+            digest, policy, approvals: approvalsUsed, nowUnix: Date.parse(r.ts) / 1000,
+          });
+        }
+      } else if (r.plugins !== undefined) {
+        replayOk = false;
+        checks.plugins = false;
+        add('E_PLUGIN_BINDING', `call ${i + 1}: receipt carries plugin verdicts but the bundle has no plugins binding`, { seq: i + 1 });
       }
       const recApproval = (d.approval && d.approval.approvalId) || null;
       const recRequest = d.approvalId || (d.approval && d.approval.approvalId) || null;
